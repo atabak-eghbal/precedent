@@ -390,6 +390,13 @@ permissions:
     - read:object:jira
     - delete:object:jira
 app:
+  # One installation across Jira (required) and Confluence (optional): a single shared decision store, so decisions
+  # captured from Confluence pages reach the Jira panel, the trigger, MCP and the graph.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   rovo:
     tag: guardrl
     description: Checks work and plans against your team's recorded decisions.
