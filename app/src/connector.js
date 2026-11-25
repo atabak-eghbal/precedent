@@ -16,18 +16,23 @@ export async function getConnection() {
   return (await kvs.get(CONN_KEY)) || null;
 }
 
+// "local storage|indexeddb + token|cart" -> "local storage or indexeddb, together with token or cart"
+const readableTrigger = (t) =>
+  t
+    .split('+')
+    .map((g) => g.split('|').map((x) => x.trim()).filter(Boolean).join(' or '))
+    .join(', together with ');
+
 function docText(d) {
   return [
-    `Decision ${d.id}: ${d.title}`,
-    `Status: ${d.status}${d.supersededBy ? ` (superseded by ${d.supersededBy})` : ''}${d.supersedes ? ` (supersedes ${d.supersedes})` : ''}`,
-    `Rule: ${d.ruleKind}${d.subject ? ` · ${d.subject}` : ''}`,
-    `Decision: ${d.statement}`,
+    `Decision ${d.id}: ${d.title}.`,
+    d.statement,
     d.rationale ? `Why: ${d.rationale}` : null,
-    d.owner?.displayName ? `Owner: ${d.owner.displayName}` : null,
-    d.decidedAt ? `Decided: ${d.decidedAt}` : null,
-    d.source?.title ? `Source: ${d.source.title}` : null,
-    d.triggers?.length ? `Work that mentions any of these is checked against it: ${d.triggers.join(', ')}` : null,
-    'Recorded in Precedent.',
+    `Status: ${d.status}${d.supersededBy ? ` (superseded by ${d.supersededBy})` : ''}${d.supersedes ? ` (supersedes ${d.supersedes})` : ''}. Rule: ${d.ruleKind}${d.subject ? `, ${d.subject}` : ''}.`,
+    d.owner?.displayName ? `Owner: ${d.owner.displayName}.` : null,
+    d.decidedAt ? `Decided: ${d.decidedAt}.` : null,
+    d.source?.title ? `Source: ${d.source.title}.` : null,
+    d.triggers?.length ? `Precedent flags new work that mentions: ${d.triggers.map(readableTrigger).join('; ')}.` : null,
   ]
     .filter(Boolean)
     .join('\n');

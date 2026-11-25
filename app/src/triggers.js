@@ -71,7 +71,7 @@ export async function onIssueEvent(event) {
 export async function devTrigger(request) {
   const q = request.queryParameters || {};
   // Disabled unless DEV_TRIGGER_KEY is set for the environment and supplied; removed from the manifest before release.
-  if (!process.env.DEV_TRIGGER_KEY || q.key?.[0] !== process.env.DEV_TRIGGER_KEY) return { statusCode: 404, headers: {}, body: '' };
+  if (!process.env.DEV_TRIGGER_KEY || q.devkey?.[0] !== process.env.DEV_TRIGGER_KEY) return { statusCode: 404, headers: {}, body: '' };
   const action = q.action?.[0];
   let out;
   try {
