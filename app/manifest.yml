@@ -46,8 +46,16 @@ modules:
           each group close together. Use pairs when a violation is a combination, e.g.
           "log|logger|analytics + email|address|card number" or "retry|resubmit + charge|payment|webhook".
           Include common spellings and synonyms (e.g. "localStorage|local storage|sessionStorage").
-        - For each proposal, call "Preview rule on recent work" with its triggers and report how many recent work items
-          it would have flagged (with keys); adjust triggers if it flags clearly unrelated work.
+          Triggers always describe what NON-compliant work would say, for every rule kind. For a "require" rule the
+          triggers name the topic (e.g. "feature flag|feature toggle") and the required behaviour goes in the
+          compliance cues (e.g. "expiry date, expires, remove after rollout"); never put the required behaviour in
+          the triggers. Compliance cues are a comma-separated list of plain phrases (no | or +).
+          Compliance cues must never be words that violating work would also use (for a "no GraphQL" rule, "REST"
+          is a bad cue because "replace REST with GraphQL" violates it; "behind the gateway" is a good one).
+        - For each proposal, call "Preview rule on recent work" with its triggers, cues, a realistic violatingExample
+          and a compliantExample. If either self-test says FAIL, fix the triggers or cues and preview again (at most
+          twice). Report how many recent work items it would have flagged (with keys) and that both tests pass;
+          adjust triggers if it flags clearly unrelated work.
         - Show the proposals as a numbered list and ask which to record. Only after the user confirms, call
           "Record decision" once per confirmed decision, with the page title as sourceTitle and the page id as
           sourceId. Then list the new ids.
@@ -91,7 +99,7 @@ modules:
       actionVerb: GET
       description: |
         Before recording a decision, shows which Jira work items from the last 90 days its triggers would have
-        flagged, with evidence. Use it to show impact and to tune triggers.
+        flagged, and tests the rule on one violating and one compliant example sentence.
       inputs:
         triggers:
           title: Violation triggers
@@ -108,6 +116,16 @@ modules:
           type: string
           required: false
           description: forbid, require or prefer
+        violatingExample:
+          title: Violating example
+          type: string
+          required: false
+          description: One realistic work item sentence that breaks the decision; the rule must flag it.
+        compliantExample:
+          title: Compliant example
+          type: string
+          required: false
+          description: One sentence on the same topic that follows the decision; the rule must not flag it.
     - key: check-my-work
       name: Check my assigned work
       function: checkMyWorkAction

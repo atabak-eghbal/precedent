@@ -26,12 +26,30 @@ export async function previewRule(input, { days = 90, max = 100, mode = 'user' }
   return { scanned: issues.length, days, matches, compliant };
 }
 
+// Checks one sentence against the proposed rule alone; used by agents to test their own proposals.
+export function selfTest(input, text) {
+  const { errors, value } = validateDecisionInput({ title: 'Proposed rule', statement: 'Proposed rule preview', ...input });
+  if (errors.length || !text) return null;
+  const r = checkText(String(text).slice(0, 2000), [{ id: 'PROPOSED', status: 'active', ...value }], {});
+  return r.conflicts.length ? 'flagged' : r.compliant.length ? 'treated as compliant' : 'not flagged';
+}
+
 export async function previewRuleAction(payload) {
-  const r = await previewRule({ triggers: payload?.triggers, exceptions: payload?.exceptions, ruleKind: payload?.ruleKind || 'forbid' });
+  const rule = { triggers: payload?.triggers, exceptions: payload?.exceptions, ruleKind: payload?.ruleKind || 'forbid' };
+  const r = await previewRule(rule);
   if (r.error) return r;
-  return {
+  const out = {
     headline: `This rule would have flagged ${r.matches.length} of ${r.scanned} work items updated in the last ${r.days} days.`,
     matches: r.matches.slice(0, 10).map((m) => ({ key: m.key, summary: m.summary, evidence: m.evidence ? `${m.evidence.before}[${m.evidence.match}]${m.evidence.after}` : null })),
     compliantMentions: r.compliant,
   };
+  const bad = selfTest(rule, payload?.violatingExample);
+  const good = selfTest(rule, payload?.compliantExample);
+  if (bad || good) {
+    out.selfTest = {
+      violatingExample: bad ? (bad === 'flagged' ? 'PASS: flagged' : `FAIL: ${bad}; widen the triggers or remove a compliance cue it contains`) : 'not given',
+      compliantExample: good ? (good === 'flagged' ? 'FAIL: flagged; add a compliance cue or narrow the triggers' : `PASS: ${good}`) : 'not given',
+    };
+  }
+  return out;
 }

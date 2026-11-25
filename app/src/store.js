@@ -101,7 +101,8 @@ export function validateDecisionInput(input) {
       ruleKind,
       subject: String(input.subject || '').trim().slice(0, 80),
       triggers: triggers.slice(0, 20),
-      exceptions: cleanList(input.exceptions).slice(0, 20),
+      // Cues are plain phrases; agents sometimes join them with | as in triggers.
+      exceptions: cleanList(input.exceptions).flatMap((x) => x.split('|')).map((x) => x.trim()).filter(Boolean).slice(0, 20),
       scope: {
         projects: cleanList(input.projects),
         paths: cleanList(input.paths),

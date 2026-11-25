@@ -95,7 +95,12 @@ export async function recordDecisionAction(payload, context) {
   // The model only supplies a name; the account link comes from an exact, unique match on this site.
   const owner = input.ownerName ? await resolveOwnerAccount(input.ownerName).catch(() => null) : null;
   if (owner) input.ownerAccountId = owner.accountId;
-  const res = await createDecision({ ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null }, actor);
+  // Link the decision to the page it was captured from, so the panel and Rovo Search can open the source.
+  const src = page ? await getPage(page).catch(() => null) : null;
+  const res = await createDecision(
+    { ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null, sourceUrl: src?.ok ? src.url : null, sourceTitle: input.sourceTitle || (src?.ok ? src.title : undefined) },
+    actor,
+  );
   if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
   await syncOne(res.decision.id, res.decision.supersedes);
   return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.`,
