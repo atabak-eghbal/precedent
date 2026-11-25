@@ -8,10 +8,12 @@ const STOPWORDS = new Set(
 
 // Words that, shortly before a trigger, mean the text moves away from the thing (compliance, not violation).
 const NEGATORS = new Set(
-  'no not never without avoid avoiding remove removing removed stop stopping drop dropping deprecate deprecating eliminate eliminating replace replacing replaced instead migrate migrating away ban banning forbid prevent preventing disable disabling rid'.split(
+  'no not never without avoid avoiding remove removing removed stop stopping drop dropping deprecate deprecating eliminate eliminating replace replacing replaced instead migrate migrating away ban banned banning forbid forbidden prohibit prohibited prevent preventing disable disabling rid don doesn didn won shouldn mustn isn aren cannot'.split(
     ' ',
   ),
 );
+
+const POST_NEGATORS = new Set('banned forbidden prohibited deprecated disallowed not removed'.split(' '));
 
 export function stem(word) {
   let w = word;
@@ -26,18 +28,26 @@ export function stem(word) {
 }
 
 // Returns [{ raw, norm, start, end, stop }]. Splits camelCase ("localStorage" -> local, storage) and on punctuation.
+// Each token also carries its index `i` in the full token list and its sentence number `sent` (split at . ! ? ; and
+// line breaks), so negation never leaks across sentences and lookups stay linear.
+export const MAX_TEXT = 50000;
+
 export function tokenize(text) {
   const out = [];
   if (!text) return out;
   const re = /[A-Za-z0-9]+/g;
   let m;
+  let sent = 0;
+  let prevEnd = 0;
   while ((m = re.exec(text)) !== null) {
+    if (/[.!?;\n]/.test(text.slice(prevEnd, m.index))) sent++;
+    prevEnd = m.index + m[0].length;
     const word = m[0];
     const parts = word.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
     let offset = m.index;
     for (const part of parts) {
       const lower = part.toLowerCase();
-      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower) });
+      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent });
       offset += part.length;
     }
   }
@@ -93,13 +103,22 @@ export function findPhrase(content, phrase, slack = 1) {
 // A negator shortly before the match, or inside a paired match ("keep carts on the server and drop the localStorage
 // fallback"), means the text moves away from the thing.
 export function isNegated(allTokens, contentList, hit, window = 6) {
-  const idx = allTokens.indexOf(contentList[hit.from]);
-  const end = allTokens.indexOf(contentList[hit.to]);
+  const idx = contentList[hit.from].i;
+  const end = contentList[hit.to].i;
+  const sent = contentList[hit.from].sent;
   // Words that are part of the matched terms themselves ("drop" in "drop ... v1", "No" in "NoSQL") are not negators.
   const own = new Set();
-  for (const [a, b] of hit.parts || [[hit.from, hit.to]]) for (let k = a; k <= b; k++) own.add(allTokens.indexOf(contentList[k]));
+  for (const [a, b] of hit.parts || [[hit.from, hit.to]]) for (let k = a; k <= b; k++) own.add(contentList[k].i);
   for (let i = Math.max(0, idx - window); i < end; i++) {
-    if (!own.has(i) && NEGATORS.has(allTokens[i].lower)) return allTokens[i].raw;
+    const t = allTokens[i];
+    if (t.sent !== sent && i < idx) continue;
+    if (!own.has(i) && NEGATORS.has(t.lower)) return t.raw;
+  }
+  // Passive negation right after the match, same sentence: "MongoDB is banned", "localStorage is not allowed".
+  for (let i = end + 1; i <= Math.min(allTokens.length - 1, end + 3); i++) {
+    const t = allTokens[i];
+    if (t.sent !== sent) break;
+    if (POST_NEGATORS.has(t.lower)) return t.raw;
   }
   return null;
 }

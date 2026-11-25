@@ -18,7 +18,7 @@ const CASES = [
   ['Add a Redis cache in front of the product catalogue', 'clear', []],
   ['Checkout service should call the card processor API directly to cut latency', 'conflict', ['DEC-2']],
   ['Rename field amount_cents in v1 /charges response to amount', 'conflict', ['DEC-4']],
-  ['Add amount field to /v2 charges response', 'clear', []], // additive v2 change complies; flagging it would be noise
+  ['Add amount field to /v2 charges response', 'related', []], // additive v2 change: related to the API policy, not a conflict
   ['Log the customer email on failed payments for debugging', 'conflict', ['DEC-5']],
   ['Log a masked customer email on failed payments', 'related', []],
   ['Mobile app: poll order status every 2 seconds until paid', 'conflict', ['DEC-8']],
@@ -93,4 +93,35 @@ test('paired rule: a term from each group, close together; one word cannot fill 
 
 test('a negator inside a paired match counts as compliance', () => {
   assert.equal(checkText('Keep guest carts on the server and drop the old localStorage fallback', SEED_DECISIONS).conflicts.length, 0);
+});
+
+// Regressions from external review round 1.
+test('innocent look-alikes are not conflicts', () => {
+  for (const t of ['log in with email', 'rename the v1 branch', 'Delete v1 feature flag from the config', 'Use Vue devtools to debug', 'Poll the orders microservice health endpoint in the CI script']) {
+    assert.equal(checkText(t, SEED_DECISIONS).conflicts.length, 0, t);
+  }
+});
+
+test('negation does not leak across sentences, and contractions negate', () => {
+  assert.equal(checkText('We will not do that. Store the jwt in localStorage', SEED_DECISIONS).verdict, 'conflict');
+  assert.equal(checkText("don't store the jwt in localStorage", SEED_DECISIONS).conflicts.length, 0);
+  assert.equal(checkText('MongoDB is banned; use Postgres instead', SEED_DECISIONS).conflicts.length, 0);
+});
+
+test('long input stays fast and is capped', () => {
+  const t0 = Date.now();
+  const r = checkText('Store the jwt in localStorage. '.repeat(5000), SEED_DECISIONS);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.equal(r.truncated, true);
+  assert.ok(r.conflicts[0].evidence.length <= 5);
+});
+
+test('search by id is exact (DEC-10 is not DEC-1)', () => {
+  const ds = [...SEED_DECISIONS, { ...SEED_DECISIONS[0], id: 'DEC-10', title: 'Ten' }];
+  assert.equal(searchDecisions('DEC-10', ds)[0].decision.id, 'DEC-10');
+});
+
+test('prefer rules never produce a conflict', () => {
+  const ds = [{ ...SEED_DECISIONS[8], ruleKind: 'prefer' }];
+  assert.equal(checkText('Build the wizard in Vue', ds).verdict, 'related');
 });

@@ -1,0 +1,19 @@
+{
+  "frozen": "2026-11-25",
+  "note": "Development negatives (NOT blind): innocent phrases from the first external review round that the seeded rules flagged. Used to tighten rules; every case must be non-conflict.",
+  "cases": [
+    { "text": "log in with email", "expect": "no-conflict", "ids": [] },
+    { "text": "rename the v1 branch", "expect": "no-conflict", "ids": [] },
+    { "text": "Remove the v1 label from the sidebar", "expect": "no-conflict", "ids": [] },
+    { "text": "Delete v1 feature flag from the config", "expect": "no-conflict", "ids": [] },
+    { "text": "Refresh loop in the order of the menu items", "expect": "no-conflict", "ids": [] },
+    { "text": "Poll the orders microservice health endpoint in the CI script", "expect": "no-conflict", "ids": [] },
+    { "text": "Use Vue devtools to debug", "expect": "no-conflict", "ids": [] },
+    { "text": "address the issue in the processor queue", "expect": "no-conflict", "ids": [] },
+    { "text": "retry the flaky test", "expect": "no-conflict", "ids": [] },
+    { "text": "name the variable clearly", "expect": "no-conflict", "ids": [] },
+    { "text": "We will not do that. Store the jwt in localStorage", "expect": "conflict", "ids": ["DEC-3"] },
+    { "text": "don't store the jwt in localStorage", "expect": "no-conflict", "ids": [] },
+    { "text": "MongoDB is banned; use Postgres instead", "expect": "no-conflict", "ids": [] }
+  ]
+}

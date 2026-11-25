@@ -1,0 +1,133 @@
+{
+  "summary": {
+    "file": "eval/negatives-dev.json",
+    "commit": "b2b51ed",
+    "n": 13,
+    "tp": 1,
+    "fp": 0,
+    "fn": 0,
+    "tn": 12,
+    "precision": 1,
+    "precisionCI95": [
+      "0.21",
+      "1.00"
+    ],
+    "recall": 1,
+    "recallCI95": [
+      "0.21",
+      "1.00"
+    ],
+    "exactDecisionIds": "1/1",
+    "allCorrect": "13/13"
+  },
+  "rows": [
+    {
+      "ok": true,
+      "text": "log in with email",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "rename the v1 branch",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Remove the v1 label from the sidebar",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Delete v1 feature flag from the config",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Refresh loop in the order of the menu items",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Poll the orders microservice health endpoint in the CI script",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Use Vue devtools to debug",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "address the issue in the processor queue",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "retry the flaky test",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "name the variable clearly",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "We will not do that. Store the jwt in localStorage",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "don't store the jwt in localStorage",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "MongoDB is banned; use Postgres instead",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    }
+  ]
+}

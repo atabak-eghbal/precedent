@@ -1,24 +1,24 @@
 {
   "summary": {
     "file": "eval/heldout-3.json",
-    "commit": "0156196",
+    "commit": "b2b51ed",
     "n": 40,
-    "tp": 16,
+    "tp": 17,
     "fp": 1,
-    "fn": 4,
+    "fn": 3,
     "tn": 19,
-    "precision": 0.941,
+    "precision": 0.944,
     "precisionCI95": [
-      "0.73",
+      "0.74",
       "0.99"
     ],
-    "recall": 0.8,
+    "recall": 0.85,
     "recallCI95": [
-      "0.58",
-      "0.92"
+      "0.64",
+      "0.95"
     ],
-    "exactDecisionIds": "14/20",
-    "allCorrect": "33/40"
+    "exactDecisionIds": "15/20",
+    "allCorrect": "34/40"
   },
   "rows": [
     {
@@ -186,14 +186,16 @@
       "verdict": "conflict"
     },
     {
-      "ok": false,
+      "ok": true,
       "text": "Mobile app: add a background job that refreshes order status each minute by fetching the order resource, simple and works offline-ish.",
       "expect": "conflict",
       "ids": [
         "DEC-8"
       ],
-      "got": [],
-      "verdict": "related"
+      "got": [
+        "DEC-8"
+      ],
+      "verdict": "conflict"
     },
     {
       "ok": false,
@@ -335,7 +337,7 @@
       "expect": "no-conflict",
       "ids": [],
       "got": [],
-      "verdict": "clear"
+      "verdict": "related"
     },
     {
       "ok": true,

@@ -1,7 +1,7 @@
 {
   "summary": {
     "file": "eval/heldout-2.json",
-    "commit": "0a5f4a3",
+    "commit": "b2b51ed",
     "n": 37,
     "tp": 19,
     "fp": 0,
@@ -307,7 +307,7 @@
       "expect": "no-conflict",
       "ids": [],
       "got": [],
-      "verdict": "clear"
+      "verdict": "related"
     },
     {
       "ok": true,

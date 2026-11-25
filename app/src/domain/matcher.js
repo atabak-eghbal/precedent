@@ -1,5 +1,5 @@
 // Deterministic guardrail check: code decides the verdict, a model may only explain it.
-import { tokenize, contentTokens, findPhrase, isNegated, excerpt, phraseTokens } from './text.js';
+import { tokenize, contentTokens, findPhrase, isNegated, excerpt, phraseTokens, MAX_TEXT } from './text.js';
 
 const RELATED_THRESHOLD = 0.18;
 
@@ -93,23 +93,41 @@ export function findTrigger(content, trigger) {
 
 export function inScope(decision, ctx = {}) {
   const s = decision.scope || {};
-  if (s.projects?.length && ctx.project && !s.projects.includes(ctx.project)) return false;
+  if (s.projects?.length && ctx.project && !s.projects.map((p) => p.toUpperCase()).includes(String(ctx.project).toUpperCase())) return false;
   if (s.paths?.length && ctx.paths?.length) {
     const res = s.paths.map(globToRegex);
-    if (!ctx.paths.some((p) => res.some((r) => r.test(p)))) return false;
+    const norm = ctx.paths.map((p) => String(p).replace(/\\/g, '/').replace(/^\.?\//, ''));
+    if (!norm.some((p) => res.some((r) => r.test(p)))) return false;
   }
   return true;
 }
 
-function nearException(content, hit, exceptions, window = 6) {
+// Compliance cues match on all tokens, stopwords included ("log in" must not shrink to "log"). Positions are indices
+// into the full token list. Computed once per decision, not once per hit.
+function exceptionHits(all, exceptions) {
+  const out = [];
   for (const ex of exceptions || []) {
-    const exHits = findPhrase(content, ex, 0);
-    for (const e of exHits) {
-      if (Math.abs(e.from - hit.to) <= window || Math.abs(hit.from - e.to) <= window) return ex;
+    const p = tokenize(ex).map((t) => t.norm);
+    if (!p.length) continue;
+    for (let i = 0; i + p.length <= all.length; i++) {
+      let k = 0;
+      while (k < p.length && all[i + k].norm === p[k]) k++;
+      if (k === p.length) out.push({ ex, from: i, to: i + p.length - 1 });
     }
+  }
+  return out;
+}
+
+function nearException(content, hit, exHits, window = 8) {
+  const from = content[hit.from].i;
+  const to = content[hit.to].i;
+  for (const e of exHits) {
+    if ((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window)) return e.ex;
   }
   return null;
 }
+
+const MAX_EVIDENCE = 5;
 
 export function summarize(d) {
   return {
@@ -131,8 +149,10 @@ export function summarize(d) {
  * @param {object[]} decisions  stored decisions (any status)
  * @param {{project?: string, paths?: string[]}} ctx
  */
-export function checkText(text, decisions, ctx = {}) {
-  const all = tokenize(text || '');
+export function checkText(rawText, decisions, ctx = {}) {
+  const truncated = String(rawText || '').length > MAX_TEXT;
+  const text = String(rawText || '').slice(0, MAX_TEXT);
+  const all = tokenize(text);
   const content = contentTokens(all);
   const textVec = termVector(content);
   const idf = idfFor(decisions);
@@ -145,13 +165,16 @@ export function checkText(text, decisions, ctx = {}) {
     if (!inScope(d, ctx)) continue;
     const evidence = [];
     const softEvidence = [];
+    const exHits = exceptionHits(all, d.exceptions);
     for (const trig of d.triggers || []) {
+      if (evidence.length >= MAX_EVIDENCE) break;
       for (const hit of findTrigger(content, trig)) {
+        if (evidence.length >= MAX_EVIDENCE) break;
         const start = content[hit.from].start;
         const end = content[hit.to].end;
         const quote = excerpt(text, start, end);
         const negator = isNegated(all, content, hit);
-        const exception = negator ? null : nearException(content, hit, d.exceptions);
+        const exception = negator ? null : nearException(content, hit, exHits);
         if (negator || exception) softEvidence.push({ trigger: trig, quote, reason: negator ? `preceded by "${negator}"` : `near "${exception}"` });
         else evidence.push({ trigger: trig, quote });
       }
@@ -160,8 +183,10 @@ export function checkText(text, decisions, ctx = {}) {
     const subjectHit = d.subject ? findPhrase(content, d.subject, 1).length > 0 : false;
     const entry = { decision: summarize(d), similarity: Math.round(similarity * 100) / 100 };
 
-    if (d.status === 'active' && evidence.length) {
+    if (d.status === 'active' && evidence.length && d.ruleKind !== 'prefer') {
       conflicts.push({ ...entry, evidence: dedupe(evidence) });
+    } else if (d.status === 'active' && evidence.length) {
+      related.push({ ...entry, evidence: dedupe(evidence), note: `Deviates from the preferred approach in ${d.id}; allowed, but say why.` });
     } else if (d.status !== 'active' && evidence.length) {
       related.push({ ...entry, evidence: dedupe(evidence), note: `Matches ${d.id}, which is ${d.status}${d.supersededBy ? ` (superseded by ${d.supersededBy})` : ''}.` });
     } else if (softEvidence.length) {
@@ -180,6 +205,7 @@ export function checkText(text, decisions, ctx = {}) {
     related: related.slice(0, 5),
     compliant: compliant.slice(0, 5),
     decisionsChecked: decisions.filter((d) => inScope(d, ctx)).length,
+    truncated,
   };
 }
 
@@ -202,7 +228,7 @@ export function searchDecisions(query, decisions, { includeInactive = false, lim
     .filter((d) => includeInactive || d.status === 'active')
     .map((d) => {
       const score = cosine(termVector(contentTokens(tokenize(decisionText(d)))), qv, idf);
-      const idHit = qTerms.has(String(d.id).toLowerCase().replace('-', '')) || (query || '').toUpperCase().includes(d.id);
+      const idHit = new RegExp(`\\b${d.id}\\b`, 'i').test(query || '');
       return { decision: summarize(d), score: idHit ? 1 : Math.round(score * 100) / 100 };
     })
     .filter((r) => r.score > 0.05)
