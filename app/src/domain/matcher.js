@@ -140,7 +140,7 @@ export function checkText(text, decisions, ctx = {}) {
 function dedupe(evidence) {
   const seen = new Set();
   return evidence.filter((e) => {
-    const k = e.quote.match.toLowerCase() + '|' + e.trigger;
+    const k = e.quote.before + '|' + e.quote.match + '|' + e.quote.after;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;

@@ -79,3 +79,8 @@ test('adverbs stem to their adjective (blindly -> blind)', () => {
 test('negation a few words before the trigger counts as compliance', () => {
   assert.equal(checkText('Stop storing the JWT in local storage', SEED_DECISIONS).conflicts.length, 0);
 });
+
+test('the same words matched by two spellings of a trigger are quoted once', () => {
+  const r = checkText('Save the cart to localStorage on every change', SEED_DECISIONS);
+  assert.equal(r.conflicts[0].evidence.length, 1);
+});

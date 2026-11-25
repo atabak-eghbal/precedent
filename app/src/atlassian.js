@@ -30,9 +30,42 @@ export function htmlToText(html) {
     .trim();
 }
 
-export async function getWorkItem(issueKey, mode = 'user') {
-  const res = await as(mode)
-    .requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,project,labels,components,status,assignee,reporter`);
+// External MCP clients can lack the per-user consent that asUser() needs (a known Forge issue). Detect that case.
+export function isConsentError(e) {
+  const s = `${e?.name || ''} ${e?.code || ''} ${e?.message || ''} ${e?.status || ''}`;
+  return /NEEDS_AUTHENTICATION|consent|UNAUTHENTICATED|401|authentication required/i.test(s);
+}
+
+// True when the account may browse the work item (checked by the app, so no user consent is needed).
+export async function userCanView(issueKey, accountId) {
+  if (!accountId) return false;
+  const res = await api.asApp().requestJira(route`/rest/api/3/user/viewissue/search?issueKey=${issueKey}&accountId=${accountId}&maxResults=1`);
+  if (!res.ok) return false;
+  const users = await res.json();
+  return Array.isArray(users) && users.some((u) => u.accountId === accountId);
+}
+
+async function fetchWorkItem(issueKey, mode) {
+  return as(mode).requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,project,labels,components,status,assignee,reporter`);
+}
+
+/**
+ * mode 'user': as the user; 'app': as the app (background only);
+ * 'user-or-app': as the user, falling back to the app only after verifying `accountId` can view the item.
+ */
+export async function getWorkItem(issueKey, mode = 'user', accountId = null) {
+  let res;
+  let via = mode === 'app' ? 'app' : 'user';
+  try {
+    res = await fetchWorkItem(issueKey, mode === 'app' ? 'app' : 'user');
+    if (mode === 'user-or-app' && res.status === 401) throw Object.assign(new Error('401'), { status: 401 });
+  } catch (e) {
+    console.log('asUser read failed', JSON.stringify({ name: e?.name, code: e?.code, status: e?.status, message: String(e?.message || '').slice(0, 200) }));
+    if (mode !== 'user-or-app' || !isConsentError(e)) throw e;
+    if (!(await userCanView(issueKey, accountId))) return { ok: false, status: 404, error: `Could not read ${issueKey}: it does not exist or you do not have access.` };
+    res = await fetchWorkItem(issueKey, 'app');
+    via = 'app (permission-checked)';
+  }
   if (!res.ok) return { ok: false, status: res.status, error: `Could not read ${issueKey} (HTTP ${res.status})` };
   const issue = await res.json();
   const f = issue.fields || {};
@@ -48,6 +81,7 @@ export async function getWorkItem(issueKey, mode = 'user') {
     labels: f.labels || [],
     components: (f.components || []).map((c) => c.name),
     status: f.status?.name || null,
+    via,
   };
 }
 

@@ -2,7 +2,7 @@
 import api, { route } from '@forge/api';
 import { checkText } from './domain/matcher.js';
 import { listDecisions } from './store.js';
-import { adfToText } from './atlassian.js';
+import { adfToText, isConsentError, userCanView } from './atlassian.js';
 
 const ASSIGNED = `query guardrails_assignedWork($userId: ID!, $after: String) {
   atlassianUserAssignedJiraWorkItems(userId: $userId, first: 25, after: $after) {
@@ -40,17 +40,36 @@ export async function assignedWorkItemIds(accountId, cloudId, max = 100) {
   return ids.slice(0, max);
 }
 
-export async function checkMyWork(accountId, cloudId) {
-  if (!accountId) return { error: 'No user context.' };
-  const ids = await assignedWorkItemIds(accountId, cloudId);
-  if (!ids.length) return { source: 'teamwork-graph', items: [], note: 'Teamwork Graph shows no Jira work items assigned to you.' };
-  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+async function search(requester, jql) {
+  const res = await requester.requestJira(route`/rest/api/3/search/jql`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ jql: `id in (${ids.join(',')}) ORDER BY updated DESC`, fields: ['summary', 'description', 'project', 'status'], maxResults: 100 }),
+    body: JSON.stringify({ jql, fields: ['summary', 'description', 'project', 'status'], maxResults: 100 }),
   });
-  const body = await res.json();
-  if (!res.ok) return { error: `Could not read work items (HTTP ${res.status})` };
+  if (!res.ok) throw Object.assign(new Error(`Could not read work items (HTTP ${res.status})`), { status: res.status });
+  return (await res.json()).issues || [];
+}
+
+export async function checkMyWork(accountId, cloudId) {
+  if (!accountId) return { error: 'No user context.' };
+  let source = 'teamwork-graph';
+  let issues;
+  let graphItems = 0;
+  try {
+    const ids = await assignedWorkItemIds(accountId, cloudId);
+    graphItems = ids.length;
+    issues = ids.length ? await search(api.asUser(), `id in (${ids.join(',')}) ORDER BY updated DESC`) : [];
+  } catch (e) {
+    console.log('graph read failed', JSON.stringify({ name: e?.name, code: e?.code, status: e?.status, message: String(e?.message || '').slice(0, 200) }));
+    if (!isConsentError(e)) throw e;
+    // Outside clients without per-user consent: Jira search as the app, filtered to items the user can view.
+    source = 'jira-search (Teamwork Graph needs per-user consent from this client)';
+    const all = await search(api.asApp(), `assignee = "${accountId}" AND statusCategory != Done ORDER BY updated DESC`);
+    issues = [];
+    for (const i of all.slice(0, 50)) if (await userCanView(i.key, accountId)) issues.push(i);
+  }
+  if (!issues.length) return { source, items: [], note: 'No Jira work items are assigned to you.' };
+  const body = { issues };
   const decisions = await listDecisions();
   const items = (body.issues || []).map((i) => {
     const text = [i.fields?.summary, adfToText(i.fields?.description)].filter(Boolean).join('\n');
@@ -64,5 +83,5 @@ export async function checkMyWork(accountId, cloudId) {
     };
   });
   items.sort((a, b) => (a.verdict === 'conflict' ? -1 : 0) - (b.verdict === 'conflict' ? -1 : 0));
-  return { source: 'teamwork-graph', graphItems: ids.length, items, conflicts: items.filter((i) => i.verdict === 'conflict').length };
+  return { source, graphItems, items, conflicts: items.filter((i) => i.verdict === 'conflict').length };
 }

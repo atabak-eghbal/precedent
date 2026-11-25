@@ -54,12 +54,12 @@ const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }
 
 // Work items: conflicts, compliant look-alikes and clear items, so a first-time user sees precision as well as recall.
 export const DEMO_WORK_ITEMS = [
-  { ref: 'cart', summary: 'Remember the guest cart between visits', description: 'Returning guests lose their cart. Save the cart to localStorage on every change and restore it when the checkout app loads.', expect: 'conflict' },
+  { ref: 'cart', assignToRunner: true, summary: 'Remember the guest cart between visits', description: 'Returning guests lose their cart. Save the cart to localStorage on every change and restore it when the checkout app loads.', expect: 'conflict' },
   { ref: 'retry', summary: 'Retry failed charges automatically', description: 'When the processor times out, retry the charge up to 3 times with exponential backoff.', expect: 'conflict' },
-  { ref: 'status', summary: 'Show live order status on the confirmation page', description: 'Poll order status every 2 seconds until the payment is confirmed, then show the receipt.', expect: 'conflict' },
+  { ref: 'status', assignToRunner: true, summary: 'Show live order status on the confirmation page', description: 'Poll order status every 2 seconds until the payment is confirmed, then show the receipt.', expect: 'conflict' },
   { ref: 'logging', summary: 'Better diagnostics for failed payments', description: 'Log the customer email and the processor response on every failed payment so support can find cases quickly.', expect: 'conflict' },
   { ref: 'wizard', summary: 'Merchant onboarding wizard', description: 'Build the new five-step onboarding wizard in Vue so the growth team can iterate quickly.', expect: 'conflict' },
-  { ref: 'session', summary: 'Move session handling to server side', description: 'Replace the remaining client-side session code with server-side sessions and an httpOnly cookie.', expect: 'related' },
+  { ref: 'session', assignToRunner: true, summary: 'Move session handling to server side', description: 'Replace the remaining client-side session code with server-side sessions and an httpOnly cookie.', expect: 'related' },
   { ref: 'idempotent', summary: 'Make webhook retries safe', description: 'Retry the charge with an idempotency key so replays never double charge.', expect: 'related' },
   { ref: 'cache', summary: 'Cache the product catalogue', description: 'Add a Redis cache in front of the catalogue service to cut p95 latency.', expect: 'clear' },
   { ref: 'copy', summary: 'Update pricing page copy', description: 'New wording from marketing for the three plan tiers.', expect: 'clear' },

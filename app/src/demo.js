@@ -136,7 +136,7 @@ export async function setupDemo(opts = {}) {
         const res = await api.requestJira(route`/rest/api/3/issue`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ fields: { project: { key: projectKey }, issuetype: { id: typeId }, summary: w.summary, description: w.adf } }),
+          body: JSON.stringify({ fields: { project: { key: projectKey }, issuetype: { id: typeId }, summary: w.summary, description: w.adf, ...(w.assignToRunner && opts.accountId ? { assignee: { accountId: opts.accountId } } : {}) } }),
         });
         const body = await json(res);
         if (!res.ok) throw new Error(`Could not create work item "${w.summary}" (HTTP ${res.status}) ${errText(body)}`);

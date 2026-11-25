@@ -67,6 +67,14 @@ export async function devTrigger(request) {
     else if (action === 'check') out = await checkAndLabel(q.key?.[0]);
     else if (action === 'state') out = await getDemoState();
     else if (action === 'graph-sync') out = await syncAll();
+    else if (action === 'assign') {
+      const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}/assignee`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId: q.account?.[0] }),
+      });
+      out = { status: res.status };
+    }
     else if (action === 'graph-status') out = { connection: await getConnection(), sample: await indexStatus(q.id?.[0] || 'DEC-3') };
     else if (action === 'create-test') {
       const res = await as('app').requestJira(route`/rest/api/3/issue`, {

@@ -58,7 +58,7 @@ export async function checkPlan(payload, context) {
 export async function checkWorkItem(payload, context) {
   const key = String(payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
   if (!key) return { error: 'Provide a work item key such as PP-7, or open the work item first.' };
-  const item = await getWorkItem(key);
+  const item = await getWorkItem(key, 'user-or-app', actorFrom(context, payload).accountId);
   if (!item.ok) return { error: item.error };
   const decisions = await listDecisions();
   const result = checkText(item.text, decisions, { project: item.project });
