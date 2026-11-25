@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
+  UserPicker,
   Box,
   Button,
   DynamicTable,
@@ -143,8 +144,9 @@ const RULES = [
 ];
 
 const RecordTab = ({ decisions, reload }) => {
-  const empty = { title: '', statement: '', rationale: '', ruleKind: 'forbid', subject: '', triggers: '', exceptions: '', ownerName: '', sourceTitle: '', supersedes: '' };
+  const empty = { title: '', statement: '', rationale: '', ruleKind: 'forbid', subject: '', triggers: '', exceptions: '', ownerName: '', ownerAccountId: '', sourceTitle: '', supersedes: '' };
   const [f, setF] = useState(empty);
+  const [formKey, setFormKey] = useState(0);
   const [res, setRes] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const active = decisions.filter((d) => d.status === 'active').map((d) => ({ label: `${d.id} · ${d.title}`, value: d.id }));
@@ -155,6 +157,7 @@ const RecordTab = ({ decisions, reload }) => {
     setRes(r);
     if (r.ok) {
       setF(empty);
+      setFormKey((k) => k + 1);
       reload();
     }
   };
@@ -176,11 +179,18 @@ const RecordTab = ({ decisions, reload }) => {
         {field('triggers', 'Violation triggers', 'Comma separated. a|b = any of; a|b + c|d = one of each close together. e.g. localStorage|IndexedDB + token|cart', true)}
         {field('exceptions', 'Compliance cues', 'Phrases that mean the work complies when near a trigger (e.g. server side, httpOnly cookie)')}
         {field('rationale', 'Why', 'The reason, so people can judge exceptions', true)}
-        {field('ownerName', 'Owner', 'Who can supersede it')}
+        <UserPicker
+          key={`owner-${formKey}`}
+          name="owner"
+          label="Owner"
+          description="Who can supersede it. Ask owner notifies this person."
+          placeholder="Find a person on this site"
+          onChange={(u) => setF((cur) => ({ ...cur, ownerAccountId: u?.id || '', ownerName: u?.name || '' }))}
+        />
         {field('sourceTitle', 'Source', 'Page, meeting or ticket where it was decided')}
         <Stack space="space.050">
           <Label labelFor="supersedes">Supersedes (optional)</Label>
-          <Select inputId="supersedes" isClearable options={active} onChange={(o) => setF({ ...f, supersedes: o ? o.value : '' })} />
+          <Select key={`sup-${formKey}`} inputId="supersedes" isClearable options={active} onChange={(o) => setF({ ...f, supersedes: o ? o.value : '' })} />
         </Stack>
         <Inline space="space.100">
           <Button onClick={runPreview}>Preview on last 90 days</Button>

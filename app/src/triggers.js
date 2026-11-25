@@ -1,7 +1,7 @@
 // Background checks: every created or edited work item is checked; conflicts are labelled so they show on boards
 // and in JQL (labels = decision-conflict).
 import { route } from '@forge/api';
-import { as, getWorkItem } from './atlassian.js';
+import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
 import { listDecisions, listAcks, recordEvent, refreshSeedRules } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
@@ -89,7 +89,16 @@ export async function devTrigger(request) {
       });
       out = { status: res.status };
     }
-    else if (action === 'graph-status') out = { connection: await getConnection(), sample: await indexStatus(q.id?.[0] || 'DEC-3') };
+    else if (action === 'resolve-owner') {
+      // Dev check of exact-name owner linking; reports only booleans, never names.
+      let name = q.name?.[0];
+      if (q.self?.[0]) {
+        const u = await as('app').requestJira(route`/rest/api/3/user?accountId=${q.self[0]}`);
+        name = u.ok ? (await u.json()).displayName : null;
+      }
+      const hit = await resolveOwnerAccount(name);
+      out = { matched: !!hit, sameAccount: !!hit && hit.accountId === q.self?.[0] };
+    } else if (action === 'graph-status') out = { connection: await getConnection(), sample: await indexStatus(q.id?.[0] || 'DEC-3') };
     else if (action === 'create-test') {
       const res = await as('app').requestJira(route`/rest/api/3/issue`, {
         method: 'POST',

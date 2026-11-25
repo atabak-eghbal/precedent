@@ -59,6 +59,17 @@ export async function userCanView(issueKey, accountId) {
   return Array.isArray(users) && users.some((u) => u.accountId === accountId);
 }
 
+// Matches a typed owner name to a site user only when exactly one active person has that display name.
+export async function resolveOwnerAccount(name) {
+  const q = String(name || '').trim();
+  if (q.length < 3) return null;
+  const res = await api.asApp().requestJira(route`/rest/api/3/user/search?query=${q}&maxResults=10`);
+  if (!res.ok) return null;
+  const users = (await res.json()) || [];
+  const hits = users.filter((u) => u.accountType === 'atlassian' && u.active !== false && String(u.displayName || '').toLowerCase() === q.toLowerCase());
+  return hits.length === 1 ? { accountId: hits[0].accountId, displayName: hits[0].displayName } : null;
+}
+
 async function fetchWorkItem(issueKey, mode) {
   return as(mode).requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,project,labels,components,status,assignee,reporter`);
 }

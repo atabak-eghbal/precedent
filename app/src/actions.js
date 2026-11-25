@@ -1,7 +1,7 @@
 // Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
 import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
-import { getWorkItem, getPage, isSiteAdmin } from './atlassian.js';
+import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount } from './atlassian.js';
 import { syncOne } from './connector.js';
 import { checkMyWork } from './graph.js';
 
@@ -92,10 +92,17 @@ export async function recordDecisionAction(payload, context) {
   // Whitelist what a model may set; owner account ids and scopes are never taken from model input.
   const pick = ['title', 'statement', 'ruleKind', 'triggers', 'exceptions', 'rationale', 'subject', 'ownerName', 'sourceTitle', 'supersedes'];
   const input = Object.fromEntries(pick.filter((k) => typeof payload?.[k] === 'string').map((k) => [k, payload[k]]));
+  // The model only supplies a name; the account link comes from an exact, unique match on this site.
+  const owner = input.ownerName ? await resolveOwnerAccount(input.ownerName).catch(() => null) : null;
+  if (owner) input.ownerAccountId = owner.accountId;
   const res = await createDecision({ ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null }, actor);
   if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
   await syncOne(res.decision.id, res.decision.supersedes);
-  return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.` };
+  return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.`,
+    owner: res.decision.owner.accountId
+      ? 'The owner is linked to a site user, so "Ask owner" will notify them.'
+      : 'The owner name did not match exactly one user on this site, so "Ask owner" will name them without a notification. An admin can set the owner in the Decision Register.',
+  };
 }
 
 // check-my-work: Teamwork Graph tells us what is assigned to the user across all spaces; each item is checked.

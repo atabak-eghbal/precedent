@@ -110,13 +110,19 @@ export function validateDecisionInput(input) {
   };
 }
 
+const ACCOUNT_ID = /^[A-Za-z0-9:_-]{6,128}$/;
+
 export async function createDecision(input, actor) {
   const { errors, value } = validateDecisionInput(input);
   if (errors.length) return { ok: false, errors };
   const now = new Date().toISOString();
   const decision = {
     ...value,
-    owner: { accountId: input.ownerAccountId || actor?.accountId || null, displayName: input.ownerName || null },
+    // An owner named by someone else is never linked to the recorder's account (Ask owner would notify the wrong person).
+    owner: {
+      accountId: (ACCOUNT_ID.test(String(input.ownerAccountId || '')) && input.ownerAccountId) || (input.ownerName ? null : actor?.accountId || null),
+      displayName: String(input.ownerName || '').trim().slice(0, 80) || null,
+    },
     decidedAt: input.decidedAt || now.slice(0, 10),
     source: {
       kind: input.sourceKind || (input.sourceUrl ? 'confluence' : 'manual'),
