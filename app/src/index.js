@@ -3,3 +3,4 @@ export { checkPlan, checkWorkItem, searchDecisionsAction, getDecisionAction, rec
 export { onIssueEvent, devTrigger } from './triggers';
 export { onConnectionChange } from './connector';
 export { checkMyWorkAction } from './actions';
+export { previewRuleAction } from './preview';

@@ -6,6 +6,7 @@ import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus } from '../connector.js';
 import { checkMyWork } from '../graph.js';
+import { previewRule } from '../preview.js';
 
 const resolver = new Resolver();
 const define = (name, fn) =>
@@ -86,6 +87,8 @@ define('setStatus', async (req) => {
   if (r.ok) await syncOne(r.decision.id);
   return r;
 });
+
+define('previewRule', async (req) => previewRule(req.payload || {}));
 
 define('myWork', async (req) => checkMyWork(req.context.accountId, req.context.cloudId));
 

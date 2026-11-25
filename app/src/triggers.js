@@ -6,6 +6,7 @@ import { checkText } from './domain/matcher.js';
 import { listDecisions, listAcks, recordEvent, refreshSeedRules } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
 import { syncAll, getConnection, indexStatus } from './connector.js';
+import { previewRule } from './preview.js';
 
 const CONFLICT = 'decision-conflict';
 const ACK = 'decision-acknowledged';
@@ -78,6 +79,7 @@ export async function devTrigger(request) {
     else if (action === 'check') out = await checkAndLabel(q.key?.[0]);
     else if (action === 'state') out = await getDemoState();
     else if (action === 'graph-sync') out = await syncAll();
+    else if (action === 'preview') out = await previewRule({ triggers: q.triggers?.[0], exceptions: q.exceptions?.[0] }, { mode: 'app' });
     else if (action === 'refresh-seed') out = { ...(await refreshSeedRules()), graph: await syncAll() };
     else if (action === 'assign') {
       const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}/assignee`, {

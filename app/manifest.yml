@@ -46,6 +46,8 @@ modules:
           each group close together. Use pairs when a violation is a combination, e.g.
           "log|logger|analytics + email|address|card number" or "retry|resubmit + charge|payment|webhook".
           Include common spellings and synonyms (e.g. "localStorage|local storage|sessionStorage").
+        - For each proposal, call "Preview rule on recent work" with its triggers and report how many recent work items
+          it would have flagged (with keys); adjust triggers if it flags clearly unrelated work.
         - Show the proposals as a numbered list and ask which to record. Only after the user confirms, call
           "Record decision" once per confirmed decision, with the page title as sourceTitle and the page id as
           sourceId. Then list the new ids.
@@ -65,6 +67,7 @@ modules:
         - record-decision
         - read-confluence-page
         - check-my-work
+        - preview-rule
   graph:connector:
     - key: decision-connector
       name: Decision Guardrails
@@ -81,6 +84,29 @@ modules:
         onConnectionChange:
           function: onConnectionChange
   action:
+    - key: preview-rule
+      name: Preview rule on recent work
+      function: previewRuleAction
+      actionVerb: GET
+      description: |
+        Before recording a decision, shows which Jira work items from the last 90 days its triggers would have
+        flagged, with evidence. Use it to show impact and to tune triggers.
+      inputs:
+        triggers:
+          title: Violation triggers
+          type: string
+          required: true
+          description: Comma-separated triggers, same syntax as Record decision.
+        exceptions:
+          title: Compliance cues
+          type: string
+          required: false
+          description: Comma-separated compliance cues.
+        ruleKind:
+          title: Rule kind
+          type: string
+          required: false
+          description: forbid, require or prefer
     - key: check-my-work
       name: Check my assigned work
       function: checkMyWorkAction
@@ -257,6 +283,8 @@ modules:
     - key: dev-trigger
       function: devTrigger
   function:
+    - key: previewRuleAction
+      handler: index.previewRuleAction
     - key: onConnectionChange
       handler: index.onConnectionChange
     - key: checkMyWorkAction

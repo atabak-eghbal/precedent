@@ -148,6 +148,8 @@ const RecordTab = ({ decisions, reload }) => {
   const [res, setRes] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const active = decisions.filter((d) => d.status === 'active').map((d) => ({ label: `${d.id} · ${d.title}`, value: d.id }));
+  const [preview, setPreview] = useState(null);
+  const runPreview = async () => setPreview(await invoke('previewRule', { triggers: f.triggers, exceptions: f.exceptions, ruleKind: f.ruleKind }));
   const save = async () => {
     const r = await invoke('createDecision', f);
     setRes(r);
@@ -180,11 +182,24 @@ const RecordTab = ({ decisions, reload }) => {
           <Label labelFor="supersedes">Supersedes (optional)</Label>
           <Select inputId="supersedes" isClearable options={active} onChange={(o) => setF({ ...f, supersedes: o ? o.value : '' })} />
         </Stack>
-        <Inline>
+        <Inline space="space.100">
+          <Button onClick={runPreview}>Preview on last 90 days</Button>
           <Button appearance="primary" onClick={save}>
             Record decision
           </Button>
         </Inline>
+        {preview?.error ? <SectionMessage appearance="warning"><Text>{preview.error}</Text></SectionMessage> : null}
+        {preview && !preview.error ? (
+          <SectionMessage appearance={preview.matches.length ? 'warning' : 'information'} title={`Would have flagged ${preview.matches.length} of ${preview.scanned} work items updated in the last ${preview.days} days`}>
+            {preview.matches.slice(0, 8).map((m) => (
+              <Text key={m.key}>
+                {`${m.key} ${m.summary} — `}
+                <Strong>{m.evidence?.match || ''}</Strong>
+              </Text>
+            ))}
+            {preview.compliant ? <Text>{`${preview.compliant} more mention the topic but comply.`}</Text> : null}
+          </SectionMessage>
+        ) : null}
         {res ? (
           res.ok ? (
             <SectionMessage appearance="success" title={`Recorded ${res.decision.id}`}>
