@@ -1,25 +1,27 @@
 <div align="center">
 
-# Decision Guardrails
+# Precedent
+
+*Decision guardrails for Jira, Rovo and AI coding agents*
 
 **Nine months ago your team ruled something out. Today an AI agent is about to build it anyway.**
 
-Decision Guardrails turns the decisions your team already made in Confluence into guardrails that Jira work and AI
+Precedent turns the decisions your team already made in Confluence into guardrails that Jira work and AI
 coding agents are checked against, with the evidence, the owner and the source, before anyone builds the wrong thing.
 
-[Quick start](#quick-start-about-5-minutes) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [For coding agents](skills/decision-guardrails/SKILL.md)
+[Quick start](#quick-start-about-5-minutes) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [For coding agents](skills/precedent/SKILL.md)
 
 </div>
 
 > **The moment:** Claude Code is asked to implement *"remember the guest cart between visits"*. Before writing code it
-> calls Decision Guardrails over MCP and gets back: *conflict with DEC-3 "No session or cart data in browser storage",
+> calls Precedent over MCP and gets back: *conflict with DEC-3 "No session or cart data in browser storage",
 > decided Mar 3 in Security review SR-14, owner Dana Whitlock; evidence: "save the cart to [localStorage]"*. The agent
 > switches to the server-side cart API. The same check flags the PM's ticket in Jira, and Rovo can tell anyone what
 > was decided and why.
 
 ## Why this is different
 
-| | Passive decision logs (Marketplace) | Rovo Decision Director | Rules files (CLAUDE.md, .cursorrules, ADR tools) | **Decision Guardrails** |
+| | Passive decision logs (Marketplace) | Rovo Decision Director | Rules files (CLAUDE.md, .cursorrules, ADR tools) | **Precedent** |
 |---|---|---|---|---|
 | Where decisions come from | Typed into a register | The decision doc under review | Hand-written in the repo | Captured from Confluence pages by Rovo, approved by a person |
 | Checks new work | No | No (helps you decide) | Only inside one repo's agent | Every Jira create/edit, any plan, any MCP agent |
@@ -27,7 +29,7 @@ coding agents are checked against, with the evidence, the owner and the source, 
 | Evidence, owner, source, supersede history | Partly | No | No | Yes |
 | Org-wide findability | App only | Rovo | No | Teamwork Graph, so Rovo Search and Chat |
 
-Decision Director helps you make a decision; Decision Guardrails makes sure it holds.
+Decision Director helps you make a decision; Precedent makes sure it holds.
 
 ## The problem
 
@@ -36,7 +38,7 @@ storage"*, *"only the payments gateway talks to card processors"*, *"order statu
 Months later a ticket, a new hire or an AI coding agent re-introduces the option the team ruled out. The cost shows up
 as rework, security findings and meetings that re-argue settled questions.
 
-Existing decision logs are passive registers: you have to remember to look. Decision Guardrails checks new work
+Existing decision logs are passive registers: you have to remember to look. Precedent checks new work
 against past decisions automatically, everywhere work is planned: in Jira, in Rovo, and inside coding agents such as
 Claude Code and Cursor through MCP.
 
@@ -44,11 +46,11 @@ Claude Code and Cursor through MCP.
 
 | Where | What happens |
 |---|---|
-| **Jira work item** | A *Decision Guardrails* panel shows the verdict (conflict, related, clear) with the exact words that triggered it, the decision, its owner, date and source page. **Ask owner** posts a comment for the owner; **Proceed anyway** records a reason on the audit trail. |
+| **Jira work item** | A *Precedent* panel shows the verdict (conflict, related, clear) with the exact words that triggered it, the decision, its owner, date and source page. **Ask owner** posts a comment for the owner; **Proceed anyway** records a reason on the audit trail. |
 | **Every create and edit** | A product trigger checks the work item in the background and labels conflicts `decision-conflict` (searchable with JQL, visible on boards). |
 | **Decision Register** (Jira apps menu) | All decisions with status and supersede chains; *My work* (your assigned items across spaces, via Teamwork Graph); *Try a check* on any text; *Record a decision*; *Activity*; one-click *Demo setup*. |
 | **Rovo agent** | "Does this work item go against anything we decided?", "What have we decided about X?", and "Capture the decisions on this page": it reads a Confluence page, proposes structured decisions, and records the ones you confirm. |
-| **MCP for coding agents** | `check-plan`, `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`. An open-source [SKILL.md](skills/decision-guardrails/SKILL.md) tells Claude Code or Cursor to check its plan before implementing a ticket. |
+| **MCP for coding agents** | `check-plan`, `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`. An open-source [SKILL.md](skills/precedent/SKILL.md) tells Claude Code or Cursor to check its plan before implementing a ticket. |
 | **Teamwork Graph** | Every decision is published to the graph as a Document, so Rovo Search and Chat find "what we decided" across the organization. *My work* reads the user's assigned Jira work from the graph. |
 
 ## How it works
@@ -95,15 +97,15 @@ enabled.
    click **Set up demo workspace**. It creates a Confluence space `PAYENG` (one source page per decision plus a meeting
    page to capture from) and a Jira space `PAY` with nine work items (five conflicts, two compliant look-alikes, two
    unrelated), and assigns three of them to you.
-3. **See it in Jira**: open `PAY-1` and the *Decision Guardrails* panel; filter the board by label
+3. **See it in Jira**: open `PAY-1` and the *Precedent* panel; filter the board by label
    `decision-conflict`; edit a work item to add "store it in MongoDB" and watch the label appear.
-4. **Try Rovo**: open Rovo chat, pick the **Decision Guardrails** agent and ask *"What have we decided about order
+4. **Try Rovo**: open Rovo chat, pick the **Precedent** agent and ask *"What have we decided about order
    status?"*. On the Confluence page *Platform sync: November 2026*, ask it to *"Capture the decisions on this page"*.
 5. **Optional, Teamwork Graph publishing**: admin.atlassian.com > Apps > Sites > your site > Connected apps >
-   Decision Guardrails (Jira) > **Connections > Connect**. Decisions then appear in Rovo Search within minutes.
+   Precedent (Jira) > **Connections > Connect**. Decisions then appear in Rovo Search within minutes.
 6. **Optional, MCP from Claude Code**: in the same Connected apps page enable **Expose tools to MCP-compatible apps**
    on every installation, then
-   `claude mcp add --transport http decision-guardrails https://mcp.atlassian.com/forge/<app-id>`, run `/mcp`, sign in,
+   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<app-id>`, run `/mcp`, sign in,
    and ask Claude Code to implement `PAY-1`.
 
 ## Evaluation
@@ -149,7 +151,7 @@ Unit tests: `cd app && npm test`. Evaluation: `node eval/run.js eval/heldout.jso
 | `app/src/` | Storage, Jira/Confluence access, actions, Teamwork Graph read and connector, triggers, resolvers |
 | `app/src/frontend/` | UI Kit screens: work item panel and Decision Register |
 | `app/skills/decision-check/` | Reusable Rovo skill |
-| `skills/decision-guardrails/` | Open-source SKILL.md for MCP coding agents |
+| `skills/precedent/` | Open-source SKILL.md for MCP coding agents |
 | `app/eval/` | Frozen held-out sets, runner, results and notes |
 
 ## License

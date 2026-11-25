@@ -5,7 +5,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: Decision Guardrails
+      title: Precedent
       icon: resource:icons;guardrails.svg
   jira:globalPage:
     - key: decision-register
@@ -16,12 +16,12 @@ modules:
       title: Decision Register
       icon: resource:icons;guardrails.svg
   rovo:agent:
-    - key: decision-guardrails-agent
-      name: Decision Guardrails
+    - key: precedent-agent
+      name: Precedent
       description: Captures your team's decisions from Confluence and checks new work and plans against them.
       icon: resource:icons;guardrails.svg
       prompt: |
-        You are Decision Guardrails. Your team's past decisions are stored as guardrails (id DEC-n, statement,
+        You are Precedent. Your team's past decisions are stored as guardrails (id DEC-n, statement,
         rule kind, violation triggers, owner, source). You help people avoid re-doing or contradicting what was
         already decided, and you help capture new decisions.
 
@@ -70,7 +70,7 @@ modules:
         - preview-rule
   graph:connector:
     - key: decision-connector
-      name: Decision Guardrails
+      name: Precedent
       icons:
         light: resource:icons;guardrails.svg
         dark: resource:icons;guardrails.svg
@@ -264,8 +264,8 @@ modules:
           - check-plan
           - search-decisions
   rovo:mcp:
-    - key: decision-guardrails-mcp
-      name: Decision Guardrails
+    - key: precedent-mcp
+      name: Precedent
       tools:
         - check-plan
         - check-work-item

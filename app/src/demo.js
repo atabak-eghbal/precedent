@@ -31,7 +31,7 @@ async function ensureSpace(api, log) {
   res = await api.requestConfluence(route`/wiki/rest/api/space`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ key: DEMO_SPACE.key, name: DEMO_SPACE.name, description: { plain: { value: 'Demo space created by Decision Guardrails.', representation: 'plain' } } }),
+    body: JSON.stringify({ key: DEMO_SPACE.key, name: DEMO_SPACE.name, description: { plain: { value: 'Demo space created by Precedent.', representation: 'plain' } } }),
   });
   body = await json(res);
   if (!res.ok) throw new Error(`Could not create Confluence space (HTTP ${res.status}) ${errText(body)}`);

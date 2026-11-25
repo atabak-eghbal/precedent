@@ -27,7 +27,7 @@ function docText(d) {
     d.decidedAt ? `Decided: ${d.decidedAt}` : null,
     d.source?.title ? `Source: ${d.source.title}` : null,
     d.triggers?.length ? `Work that mentions any of these is checked against it: ${d.triggers.join(', ')}` : null,
-    'Recorded in Decision Guardrails.',
+    'Recorded in Precedent.',
   ]
     .filter(Boolean)
     .join('\n');

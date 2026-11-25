@@ -56,7 +56,7 @@ define('askOwner', async (req) => {
   const res = await addComment(key, [
     [...mention, { type: 'text', text: `: this work item may go against ${d.id} "${d.title}". Should it proceed, change approach, or should ${d.id} be superseded?` }],
     [{ type: 'text', text: `Decision: ${d.statement}`, marks: [{ type: 'em' }] }],
-    [{ type: 'text', text: 'Posted by Decision Guardrails.' }],
+    [{ type: 'text', text: 'Posted by Precedent.' }],
   ]);
   if (res.ok) await recordEvent({ type: 'asked-owner', decisionId: d.id, workItem: key, actor: req.context.accountId });
   return res.ok ? { ok: true } : { ok: false, error: `Could not add the comment (HTTP ${res.status}).` };

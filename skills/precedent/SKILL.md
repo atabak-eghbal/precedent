@@ -1,21 +1,21 @@
 ---
-name: decision-guardrails
-description: Before implementing a Jira ticket or making an architectural change, check the plan against the team's recorded decisions through the Decision Guardrails MCP server, and follow the result. Use at the start of any implementation task in a repository whose team uses Decision Guardrails.
+name: precedent
+description: Before implementing a Jira ticket or making an architectural change, check the plan against the team's recorded decisions through the Precedent MCP server, and follow the result. Use at the start of any implementation task in a repository whose team uses Precedent.
 ---
 
-# Decision Guardrails for coding agents
+# Precedent for coding agents
 
 Your team records its technical decisions (for example "no session data in browser storage" or "only the
-payments-gateway talks to card processors") in Decision Guardrails, a Forge app for Jira and Confluence. Its MCP
+payments-gateway talks to card processors") in Precedent, a Forge app for Jira and Confluence. Its MCP
 server lets you check a plan against those decisions before you write code, so you do not build something the team
 already ruled out.
 
 ## Setup (once)
 
-1. A site admin enables "Expose tools to MCP-compatible apps" for Decision Guardrails in
-   admin.atlassian.com > Apps > Sites > (site) > Connected apps > Decision Guardrails (every installation).
+1. A site admin enables "Expose tools to MCP-compatible apps" for Precedent in
+   admin.atlassian.com > Apps > Sites > (site) > Connected apps > Precedent (every installation).
 2. Add the server to your client, for example in Claude Code:
-   `claude mcp add --transport http decision-guardrails https://mcp.atlassian.com/forge/<app-id>`
+   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<app-id>`
    then run `/mcp`, choose the server and sign in with your Atlassian account.
 
 ## When to use

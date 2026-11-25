@@ -10,7 +10,7 @@ import { previewRule } from './preview.js';
 
 const CONFLICT = 'decision-conflict';
 const ACK = 'decision-acknowledged';
-const PROP = 'decision-guardrails';
+const PROP = 'precedent';
 
 export async function checkAndLabel(issueKey) {
   const api = as('app');

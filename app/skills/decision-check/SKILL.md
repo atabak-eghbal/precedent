@@ -1,6 +1,6 @@
 ---
 name: decision-check
-description: Check a Jira work item, a plan or a proposal against the team's recorded decisions (Decision Guardrails) before work starts, and explain any conflict with its evidence, owner and source. Use whenever someone plans, scopes or reviews work.
+description: Check a Jira work item, a plan or a proposal against the team's recorded decisions (Precedent) before work starts, and explain any conflict with its evidence, owner and source. Use whenever someone plans, scopes or reviews work.
 allowed-tools: check-work-item check-plan search-decisions
 ---
 

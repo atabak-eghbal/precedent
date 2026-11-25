@@ -294,7 +294,7 @@ const GraphStatus = () => {
     </SectionMessage>
   ) : (
     <SectionMessage appearance="information" title="Make decisions searchable in Rovo (optional)">
-      <Text>An admin connects the Teamwork Graph connector once: admin.atlassian.com, Apps, Sites, this site, Connected apps, Decision Guardrails, Connections, Connect.</Text>
+      <Text>An admin connects the Teamwork Graph connector once: admin.atlassian.com, Apps, Sites, this site, Connected apps, Precedent, Connections, Connect.</Text>
     </SectionMessage>
   );
 };
@@ -309,7 +309,7 @@ const GettingStarted = () => {
     <SectionMessage appearance="discovery" title="Getting started">
       <Text>1. Open the Demo setup tab and create the demo workspace (one click, about a minute; site admins only).</Text>
       <Text>2. Open PAY-1 in Jira to see a conflict with its evidence, owner and source.</Text>
-      <Text>3. In Rovo, pick the Decision Guardrails agent and ask what was decided about order status.</Text>
+      <Text>3. In Rovo, pick the Precedent agent and ask what was decided about order status.</Text>
     </SectionMessage>
   );
 };
@@ -386,7 +386,7 @@ const DemoTab = ({ reload }) => {
             <Text>{(state.progress || []).slice(-1)[0] || 'Queued'}</Text>
           </SectionMessage>
         ) : null}
-        {state?.status === 'done' ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`Open ${Object.values(state.workItems || {})[0]?.key || 'a demo work item'} to see the Decision Guardrails panel.`}</Text></SectionMessage> : null}
+        {state?.status === 'done' ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`Open ${Object.values(state.workItems || {})[0]?.key || 'a demo work item'} to see the Precedent panel.`}</Text></SectionMessage> : null}
         {state?.status === 'failed' ? (
           <SectionMessage appearance="warning" title="Some steps did not complete">
             {(state.problems || []).map((p, i) => (
