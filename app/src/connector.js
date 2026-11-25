@@ -45,7 +45,8 @@ export function toDocument(d, siteUrl) {
   return {
     schemaVersion: '2.0',
     id: `decision-${d.id}`,
-    updateSequenceNumber: Date.parse(updated) || Date.now(),
+    // Sync time, not edit time: a changed document format must replace what the graph already holds.
+    updateSequenceNumber: Date.now(),
     displayName: `${d.id} · ${d.title}${d.status === 'active' ? '' : ` (${d.status})`}`,
     description: d.statement.slice(0, 250),
     url: d.source?.url && /^https?:/.test(d.source.url) ? d.source.url : fallback,
