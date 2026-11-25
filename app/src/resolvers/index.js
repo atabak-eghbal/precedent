@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
-import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats } from '../store.js';
+import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
@@ -84,6 +84,10 @@ define('createDecision', async (req) => {
 });
 
 // After a decision changes status, re-check work items that carry a Precedent label so labels never go stale.
+async function relabelKeys(keys) {
+  for (let i = 0; i < keys.length; i += 10) await Promise.all(keys.slice(i, i + 10).map((k) => checkAndLabel(k).catch(() => {})));
+}
+
 async function relabelFlagged(max = 30) {
   try {
     const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
@@ -109,7 +113,8 @@ define('setStatus', async (req) => {
   const r = await setStatus(req.payload?.id, req.payload?.status, actor(req));
   if (r.ok) {
     await syncOne(r.decision.id);
-    await relabelFlagged();
+    // Only the work items this decision currently flags can change label; re-check those, not the whole site.
+    if (r.decision.status === 'revoked') await relabelKeys(await getFlags(r.decision.id));
   }
   return r;
 });

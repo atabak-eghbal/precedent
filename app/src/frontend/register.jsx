@@ -32,15 +32,16 @@ const itemLink = (key) => <Link href={`/browse/${key}`}>{key}</Link>;
 const pad = xcss({ paddingBlock: 'space.200' });
 const quoteStyle = xcss({ backgroundColor: 'color.background.neutral', padding: 'space.100', borderRadius: 'border.radius' });
 
-const statusLozenge = (s) => <Lozenge appearance={s === 'active' ? 'success' : s === 'superseded' ? 'moved' : 'removed'}>{s}</Lozenge>;
+const statusLozenge = (s) => <Lozenge appearance={s === 'active' ? 'success' : s === 'superseded' ? 'moved' : s === 'proposed' ? 'new' : 'removed'}>{s}</Lozenge>;
 const ruleLozenge = (k) => <Lozenge appearance={k === 'forbid' ? 'removed' : k === 'require' ? 'inprogress' : 'default'}>{k}</Lozenge>;
 
 const DecisionsTab = ({ decisions, stats = {}, reload }) => {
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
-  const toggle = async (d) => {
+  const toggle = (d) => setTo(d, d.status === 'active' ? 'revoked' : 'active');
+  const setTo = async (d, status) => {
     setBusy(d.id);
-    const r = await invoke('setStatus', { id: d.id, status: d.status === 'active' ? 'revoked' : 'active' });
+    const r = await invoke('setStatus', { id: d.id, status });
     setBusy(null);
     setMsg(r.ok ? null : (r.errors || [r.error]).join('; '));
     reload();
@@ -81,7 +82,16 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
       {
         key: 'act',
         content:
-          d.status === 'superseded' ? null : (
+          d.status === 'superseded' ? null : d.status === 'proposed' ? (
+            <Stack space="space.050">
+              <Button appearance="primary" isDisabled={busy === d.id} onClick={() => setTo(d, 'active')}>
+                Approve
+              </Button>
+              <Button appearance="subtle" isDisabled={busy === d.id} onClick={() => setTo(d, 'revoked')}>
+                Reject
+              </Button>
+            </Stack>
+          ) : (
             <Button appearance="subtle" isDisabled={busy === d.id} onClick={() => toggle(d)}>
               {d.status === 'active' ? 'Revoke' : 'Reactivate'}
             </Button>
@@ -90,6 +100,7 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
     ],
   }));
   const active = decisions.filter((d) => d.status === 'active').length;
+  const proposed = decisions.filter((d) => d.status === 'proposed').length;
   const totals = Object.values(stats).reduce((a, s) => ({ flagged: a.flagged + (s.flagged || 0), fp: a.fp + (s.falsePositives || 0), open: a.open + (s.open || 0) }), { flagged: 0, fp: 0, open: 0 });
   return (
     <Box xcss={pad}>
@@ -100,6 +111,11 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
             <Strong>{`${totals.flagged} conflicts caught`}</Strong>
             {` · ${totals.open} work items open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% reported as false alarms` : 'no false alarms reported'}`}
           </Text>
+        ) : null}
+        {proposed ? (
+          <SectionMessage appearance="discovery" title={`${proposed} proposed by coding agents, waiting for approval`}>
+            <Text>Proposed decisions are shown as related but never block work until a site admin approves them.</Text>
+          </SectionMessage>
         ) : null}
         {msg ? <SectionMessage appearance="warning"><Text>{msg}</Text></SectionMessage> : null}
         <DynamicTable head={head} rows={rows} rowsPerPage={20} />

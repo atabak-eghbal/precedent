@@ -117,7 +117,7 @@ export function validateDecisionInput(input) {
 
 const ACCOUNT_ID = /^[A-Za-z0-9:_-]{6,128}$/;
 
-export async function createDecision(input, actor) {
+export async function createDecision(input, actor, options = {}) {
   const { errors, value } = validateDecisionInput(input);
   if (errors.length) return { ok: false, errors };
   const now = new Date().toISOString();
@@ -135,7 +135,8 @@ export async function createDecision(input, actor) {
       url: input.sourceUrl || null,
       title: input.sourceTitle || null,
     },
-    status: 'active',
+    // 'proposed' (set by our code for external agents, never by model input) waits for approval in the Register.
+    status: options.proposed ? 'proposed' : 'active',
     createdAt: now,
     createdBy: actor?.accountId || null,
   };
@@ -147,7 +148,7 @@ export async function createDecision(input, actor) {
   }
   const id = await claimId(decision);
   decision.id = id;
-  if (old) {
+  if (old && !options.proposed) {
     await kvs.set(DEC_PREFIX + old.id, { ...old, status: 'superseded', supersededBy: id, updatedAt: now });
     await recordEvent({ type: 'superseded', decisionId: old.id, by: id, actor: actor?.accountId || null });
   }
@@ -159,6 +160,19 @@ export async function setStatus(id, status, actor) {
   const d = await getDecision(id);
   if (!d) return { ok: false, errors: [`${id} not found`] };
   if (!['active', 'revoked'].includes(status)) return { ok: false, errors: ['status must be active or revoked'] };
+  if (d.status === 'proposed' && status === 'active') {
+    // Approving a proposal: it becomes enforced, and replaces the decision it supersedes, if that is still active.
+    const now = new Date().toISOString();
+    const approved = { ...d, status: 'active', approvedBy: actor?.accountId || null, updatedAt: now };
+    await kvs.set(DEC_PREFIX + d.id, approved);
+    const old = d.supersedes ? await getDecision(d.supersedes) : null;
+    if (old?.status === 'active') {
+      await kvs.set(DEC_PREFIX + old.id, { ...old, status: 'superseded', supersededBy: d.id, updatedAt: now });
+      await recordEvent({ type: 'superseded', decisionId: old.id, by: d.id, actor: actor?.accountId || null });
+    }
+    await recordEvent({ type: 'approved', decisionId: d.id, actor: actor?.accountId || null });
+    return { ok: true, decision: approved };
+  }
   let patch = {};
   if (d.status === 'superseded') {
     // Reactivation is allowed once its successor is gone or revoked, so a bad supersede can be undone.

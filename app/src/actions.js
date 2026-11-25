@@ -124,13 +124,20 @@ export async function recordDecisionAction(payload, context) {
   if (owner) input.ownerAccountId = owner.accountId;
   // Link the decision to the page it was captured from, so the panel and Rovo Search can open the source.
   const src = page ? await getPage(page).catch(() => null) : null;
+  // External agents (MCP) only propose: a person approves in the Decision Register before the rule is enforced.
+  // In Rovo the user already approved the call in Rovo's own review step.
+  const viaMcp = !context?.accountId && !!context?.principal;
   const res = await createDecision(
     { ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null, sourceUrl: src?.ok ? src.url : null, sourceTitle: input.sourceTitle || (src?.ok ? src.title : undefined) },
     actor,
+    { proposed: viaMcp },
   );
   if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
   await syncOne(res.decision.id, res.decision.supersedes);
-  return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.`,
+  const message = viaMcp
+    ? `Proposed ${res.decision.id}. A person approves it in Jira (Apps > Decision Register) before new work is checked against it.`
+    : `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.`;
+  return { recorded: summarize(res.decision), triggers: res.decision.triggers, message,
     owner: res.decision.owner.accountId
       ? 'The owner is linked to a site user, so "Ask owner" will notify them.'
       : 'The owner name did not match exactly one user on this site, so "Ask owner" will name them without a notification. An admin can set the owner in the Decision Register.',
