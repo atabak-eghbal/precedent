@@ -38,7 +38,7 @@ Claude Code and Cursor through MCP.
 ## How it works
 
 1. **A decision is a structured guardrail**: statement, rule kind (forbid, require, prefer), *violation triggers*
-   (phrases that would appear in work that breaks it), *compliance cues*, scope (spaces, file paths), owner, source,
+   (phrases, alternatives `a|b`, or combinations `a|b + c|d` that would appear in work that breaks it), *compliance cues*, scope (spaces, file paths), owner, source,
    status, and supersede links.
 2. **Rovo captures decisions** from Confluence pages and proposes triggers; a person approves them. Decisions can also
    be recorded in the Register or by an agent through MCP.
@@ -95,20 +95,24 @@ enabled.
 The verdict must be right on inputs nobody tuned for, so the matcher is measured on frozen held-out sets that are
 committed before their first run ([app/eval](app/eval)).
 
-| Run | Set | Conflict precision | Conflict recall | All correct | Blind |
-|---|---|---|---|---|---|
-| 1 | `heldout.json` (30 cases) | 0.91 | 0.62 | 22/30 | yes |
-| 2 | `heldout.json` after three general fixes | 1.00 | 0.94 | 28/30 | no |
+Headline (run 5, blind, 40 cases written by a separate case writer that saw only the decision statements):
 
-Run 1 exposed three general bugs (camelCase-split words, adverb stemming, a short negation window); the fixes and the
-two misses deliberately left in place are documented in [app/eval/NOTES.md](app/eval/NOTES.md). The remaining misses
-are paraphrases that no trigger phrase covers, which is why triggers are proposed by Rovo and approved by the owner.
+| Conflict precision | Conflict recall | All verdicts correct |
+|---|---|---|
+| **0.94** (95% CI 0.73-0.99) | **0.80** (95% CI 0.58-0.92) | **33/40** |
+
+How we got there, honestly: a first developer-written set (precision 0.91, recall 0.62) exposed three general bugs. A
+second, blind set showed that single trigger phrases cap recall at 0.47, because many decisions are combinations
+("personal data" near "logging"). That led to paired-term rules (`log|analytics + email|address`), measured on a third
+blind set that has not been used for tuning. All five runs, with commits and the remaining misses, are in
+[app/eval/NOTES.md](app/eval/NOTES.md).
 Unit tests: `cd app && npm test`. Evaluation: `node eval/run.js eval/heldout.json`.
 
 ## Limitations
 
-- Matching is lexical by design (predictable, explainable, testable). A paraphrase that shares no trigger phrase with a
-  decision is not flagged; better triggers are the remedy, not a hidden model.
+- Matching is lexical by design (predictable, explainable, testable). Blind recall is 0.80: indirect phrasings
+  ("refresh the order each minute"), code-only descriptions and vendor names missing from a rule are not flagged.
+  Better rules are the remedy, not a hidden model.
 - Calls from external MCP clients may lack per-user Atlassian consent. The app then reads a work item as the app only
   after Jira confirms the caller can view it, and *check-my-work* falls back from Teamwork Graph to a
   permission-filtered Jira search and says so.

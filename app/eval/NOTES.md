@@ -1,17 +1,29 @@
 # Matcher evaluation log
 
+Every set is committed before its first run. A set stops being blind once its failures inform a change.
+
 | Run | Commit | Set | Precision (95% CI) | Recall (95% CI) | All correct | Blind? |
 |---|---|---|---|---|---|---|
-| 1 | b6db8c4 | heldout.json (30) | 0.91 (0.62-0.98) | 0.62 (0.39-0.82) | 22/30 | yes |
-| 2 | after fix | heldout.json (30) | 1.00 | 0.94 | 28/30 | **no**: three general bugs found by run 1 were fixed |
+| 1 | b6db8c4 | heldout.json (30, written by the developer) | 0.91 (0.62-0.98) | 0.62 (0.39-0.82) | 22/30 | yes |
+| 2 | 7fc4bb3 | heldout.json after three general fixes | 1.00 | 0.94 | 28/30 | no |
+| 3 | 0a5f4a3 | heldout-2.json (37, blind case writer) | 0.90 | 0.47 | 25/37 | yes |
+| 4 | fda8d04 | heldout / heldout-2 after paired-term rules | 1.00 / 1.00 | 1.00 / 1.00 | 30/30, 37/37 | no |
+| **5** | **0156196** | **heldout-3.json (40, second blind case writer)** | **0.94 (0.73-0.99)** | **0.80 (0.58-0.92)** | **33/40** | **yes** |
 
-Run 1 misses and what changed:
-- "CouchDB", "NoSQL": camelCase splitting broke single-word triggers. Fixed by matching joined tokens.
-- "blindly retry": no -ly stemming. Fixed.
-- "Stop storing the JWT in local storage": negation window of 4 tokens too short. Widened to 6.
-- Not fixed on purpose (would be tuning trigger lists to the test): "save the cart client side",
-  "store session data in the browser". These are trigger-coverage gaps; in the product, Rovo proposes triggers
-  and the owner approves them.
+Run 5 is the headline: the current matcher on 40 cases nobody tuned for. heldout-3 is not used for tuning.
 
-Because heldout.json has now informed fixes, final numbers will come from a new frozen set (heldout-2.json).
-Reproduce: `node eval/run.js eval/heldout.json` (writes eval/results-heldout.json).
+## What each run changed
+- Run 1 -> 2: camelCase-split words failed single-word triggers (CouchDB, NoSQL); no adverb stemming (blindly);
+  negation window too short. All three fixed in general form.
+- Run 3 -> 4: single trigger phrases cannot express combinations ("personal data near a logging action",
+  "retry near charge", "v1 near rename/delete"). Added paired-term rules (`a|b + c|d`), negation inside paired spans,
+  and rewrote the seeded decisions' rules. Also fixes the false positive "theme preference in localStorage".
+
+## Known misses in run 5 (left as documented limits)
+- Code-style descriptions: a `for` loop around `gateway.capture` is a blind retry, but no retry word appears.
+- Indirect polling: "refresh order status each minute", "their cron calls the orders API hourly".
+- Vendor names not in any rule: "npm install braintree" (no SDK/library word), "ship the payload to Segment".
+- One false positive: "migrate the Mongo audit data into Postgres and delete the Mongo cluster" (the negator comes
+  after the trigger).
+
+Reproduce: `cd app && node eval/run.js eval/heldout-3.json` (writes eval/results-heldout-3.json).
