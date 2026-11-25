@@ -1,5 +1,5 @@
 // Deterministic guardrail check: code decides the verdict, a model may only explain it.
-import { tokenize, contentTokens, findPhrase, isNegated, excerpt, phraseTokens, MAX_TEXT } from './text.js';
+import { tokenize, contentTokens, findPhrase, isNegated, isNegator, consume, excerpt, phraseTokens, MAX_TEXT } from './text.js';
 
 const RELATED_THRESHOLD = 0.18;
 
@@ -102,27 +102,41 @@ export function inScope(decision, ctx = {}) {
   return true;
 }
 
-// Compliance cues match on all tokens, stopwords included ("log in" must not shrink to "log"). Positions are indices
-// into the full token list. Computed once per decision, not once per hit.
+// Compliance cues match on all tokens, stopwords included ("log in" must not shrink to "log"), with the same
+// camelCase joining as triggers ("httponly cookie" matches "httpOnly cookie"). Computed once per decision.
 function exceptionHits(all, exceptions) {
   const out = [];
   for (const ex of exceptions || []) {
-    const p = tokenize(ex).map((t) => t.norm);
-    if (!p.length) continue;
-    for (let i = 0; i + p.length <= all.length; i++) {
+    const toks = tokenize(ex);
+    if (!toks.length || toks.every((t) => t.stop)) continue; // a cue of only stopwords ("the") would switch the rule off
+    const p = toks.map((t) => t.norm);
+    for (let i = 0; i < all.length; i++) {
+      let j = i;
       let k = 0;
-      while (k < p.length && all[i + k].norm === p[k]) k++;
-      if (k === p.length) out.push({ ex, from: i, to: i + p.length - 1 });
+      while (k < p.length && j < all.length) {
+        const n = consume(all, j, p[k]);
+        if (!n) break;
+        j += n;
+        k++;
+      }
+      if (k === p.length) out.push({ ex, from: i, to: j - 1 });
     }
   }
   return out;
 }
 
-function nearException(content, hit, exHits, window = 8) {
+// A cue counts only in the same sentence as the match, close to it, and when it is not itself negated
+// ("retry the charge without an idempotency key" does not comply).
+function nearException(all, content, hit, exHits, window = 8) {
   const from = content[hit.from].i;
   const to = content[hit.to].i;
+  const sents = new Set([content[hit.from].sent, content[hit.to].sent]);
   for (const e of exHits) {
-    if ((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window)) return e.ex;
+    if (!sents.has(all[e.from].sent)) continue;
+    if (!((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window))) continue;
+    let negated = false;
+    for (let k = Math.max(0, e.from - 3); k < e.from; k++) if (all[k].sent === all[e.from].sent && isNegator(all[k].lower)) negated = true;
+    if (!negated) return e.ex;
   }
   return null;
 }
@@ -174,7 +188,7 @@ export function checkText(rawText, decisions, ctx = {}) {
         const end = content[hit.to].end;
         const quote = excerpt(text, start, end);
         const negator = isNegated(all, content, hit);
-        const exception = negator ? null : nearException(content, hit, exHits);
+        const exception = negator ? null : nearException(all, content, hit, exHits);
         if (negator || exception) softEvidence.push({ trigger: trig, quote, reason: negator ? `preceded by "${negator}"` : `near "${exception}"` });
         else evidence.push({ trigger: trig, quote });
       }

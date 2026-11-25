@@ -29,3 +29,11 @@ Run 5 is the headline: the current matcher on 40 cases nobody tuned for. heldout
   after the trigger).
 
 Reproduce: `cd app && node eval/run.js eval/heldout-3.json` (writes eval/results-heldout-3.json).
+
+## Run 7 (Nov 25, 2026): regression check after review round 2 fixes
+
+Fixes were driven by the round-2 QA reviewer's own probes (not by held-out failures): cues must share the match's
+sentence and not be negated, cues match camelCase, "instead"/"migrate"/"replace" negate only in the right shape,
+"no-brainer"/"not sure" are not negations, dots inside identifiers do not end sentences. Held-out results are
+unchanged: heldout 1.00/1.00, heldout-2 1.00/1.00, heldout-3 precision 0.944 / recall 0.85 (34/40),
+negatives-dev 1.00/1.00. Unit tests: 37.

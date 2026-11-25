@@ -94,6 +94,19 @@ export async function syncOne(...ids) {
   }
 }
 
+// Removes decision documents from the graph (used when the demo set is reset).
+export async function removeDocuments(ids) {
+  const conn = await getConnection();
+  if (!conn || !ids.length) return { removed: 0 };
+  try {
+    await graph.deleteObjectsByExternalId({ objectType: OBJECT_TYPE, externalIds: ids.map((id) => `decision-${id}`), connectionId: conn.connectionId });
+    return { removed: ids.length };
+  } catch (e) {
+    console.error('graph delete failed', String(e));
+    return { removed: 0, error: String(e) };
+  }
+}
+
 export async function indexStatus(id) {
   const conn = await getConnection();
   if (!conn) return { status: 'NO_CONNECTION' };

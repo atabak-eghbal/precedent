@@ -393,7 +393,13 @@ const DemoTab = ({ reload }) => {
     refresh();
     reload();
   };
+  const [confirmReset, setConfirmReset] = useState(false);
   const reset = async () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
     setBusy(true);
     const r = await invoke('resetDemo');
     setBusy(false);
@@ -419,7 +425,7 @@ const DemoTab = ({ reload }) => {
             {running ? 'Setting up…' : 'Set up demo workspace'}
           </Button>
           <Button appearance="subtle" isDisabled={busy} onClick={reset}>
-            Reset decisions to the demo set
+            {confirmReset ? 'Click again: delete all decisions and restore the demo set' : 'Reset decisions to the demo set'}
           </Button>
         </Inline>
         {res?.problems?.length ? (

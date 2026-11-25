@@ -4,7 +4,8 @@ import { listDecisions, getDecision, createDecision, setStatus, recordEvent, lis
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
-import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus } from '../connector.js';
+import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDocuments } from '../connector.js';
+import api, { route } from '@forge/api';
 import { checkMyWork } from '../graph.js';
 import { previewRule } from '../preview.js';
 
@@ -15,7 +16,8 @@ const define = (name, fn) =>
     return fn(req);
   });
 const actor = (req) => ({ accountId: req.context.accountId });
-const issueKeyOf = (req) => req.payload?.issueKey || req.context.extension?.issue?.key;
+// The panel's own context decides which work item is acted on; a key sent from the browser is never trusted.
+const issueKeyOf = (req) => req.context.extension?.issue?.key || null;
 
 define('checkIssue', async (req) => {
   const key = issueKeyOf(req);
@@ -40,8 +42,11 @@ define('acknowledge', async (req) => {
   const key = issueKeyOf(req);
   const why = String(reason || '').trim();
   if (why.length < 5) return { ok: false, error: 'Give a short reason (at least 5 characters).' };
+  if (!key) return { ok: false, error: 'Open a work item first.' };
   if (!(await getDecision(decisionId))) return { ok: false, error: 'Decision not found.' };
+  if (!(await getWorkItem(key)).ok) return { ok: false, error: 'You cannot view this work item.' };
   await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId);
+  await checkAndLabel(key).catch(() => {}); // swap the conflict label for "acknowledged" now, not on the next edit
   return { ok: true };
 });
 
@@ -71,10 +76,27 @@ define('getDecisionDetail', async (req) => {
 });
 
 define('createDecision', async (req) => {
+  if (req.payload?.supersedes && !(await isSiteAdmin())) return { ok: false, errors: ['Only a site admin can supersede a decision.'] };
   const r = await createDecision(req.payload || {}, actor(req));
   if (r.ok) await syncOne(r.decision.id, r.decision.supersedes);
   return r;
 });
+
+// After a decision changes status, re-check work items that carry a Precedent label so labels never go stale.
+async function relabelFlagged(max = 30) {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jql: 'labels in ("decision-conflict", "decision-acknowledged") ORDER BY updated DESC', fields: ['summary'], maxResults: max }),
+    });
+    if (!res.ok) return;
+    const keys = ((await res.json()).issues || []).map((i) => i.key);
+    for (let i = 0; i < keys.length; i += 10) await Promise.all(keys.slice(i, i + 10).map((k) => checkAndLabel(k).catch(() => {})));
+  } catch (e) {
+    console.error('relabel failed', String(e));
+  }
+}
 
 const adminOnly = async () => ((await isSiteAdmin()) ? null : { ok: false, errors: ['Only a site admin can do this.'], error: 'Only a site admin can do this.' });
 
@@ -84,7 +106,10 @@ define('setStatus', async (req) => {
   const denied = await adminOnly();
   if (denied) return denied;
   const r = await setStatus(req.payload?.id, req.payload?.status, actor(req));
-  if (r.ok) await syncOne(r.decision.id);
+  if (r.ok) {
+    await syncOne(r.decision.id);
+    await relabelFlagged();
+  }
   return r;
 });
 
@@ -101,7 +126,17 @@ define('graphSync', async () => (await adminOnly()) || syncAll());
 
 define('activity', async () => ({ events: (await listEvents()).slice(0, 100) }));
 
-define('resetDemo', async () => (await adminOnly()) || resetDemo());
+define('resetDemo', async () => {
+  const denied = await adminOnly();
+  if (denied) return denied;
+  const before = (await listDecisions()).map((d) => d.id);
+  const r = await resetDemo();
+  const kept = new Set((await listDecisions()).map((d) => d.id));
+  await removeDocuments(before.filter((id) => !kept.has(id))); // decisions that no longer exist leave Rovo Search
+  await syncAll().catch(() => {});
+  await relabelFlagged();
+  return r;
+});
 
 define('demoState', async () => ({ state: await getDemoState() }));
 

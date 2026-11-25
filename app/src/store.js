@@ -1,6 +1,7 @@
 // Decision storage on Forge KVS (data stays on Atlassian; per installation).
 import { kvs, WhereConditions } from '@forge/kvs';
 import { SEED_DECISIONS } from './domain/seed.js';
+import { tokenize } from './domain/text.js';
 
 const DEC_PREFIX = 'decision:';
 const EVT_PREFIX = 'event:';
@@ -92,6 +93,9 @@ export function validateDecisionInput(input) {
   if (!['forbid', 'require', 'prefer'].includes(ruleKind)) errors.push('ruleKind must be forbid, require or prefer');
   if (triggers.length === 0) errors.push('at least one trigger phrase is required (a phrase that would indicate a violation)');
   if (triggers.some((t) => t.split(/[|+]/).some((x) => x.trim().length < 2))) errors.push('every trigger term must be at least 2 characters');
+  // Each group needs a real word: "the|and" can never match, because common words are ignored.
+  if (triggers.some((t) => t.split('+').some((g) => g.split('|').every((x) => tokenize(x).every((w) => w.stop)))))
+    errors.push('every trigger group needs at least one specific word (common words such as "the" are ignored)');
   return {
     errors,
     value: {
@@ -155,8 +159,14 @@ export async function setStatus(id, status, actor) {
   const d = await getDecision(id);
   if (!d) return { ok: false, errors: [`${id} not found`] };
   if (!['active', 'revoked'].includes(status)) return { ok: false, errors: ['status must be active or revoked'] };
-  if (d.status === 'superseded') return { ok: false, errors: [`${d.id} was superseded by ${d.supersededBy}; supersede that decision instead of reactivating this one`] };
-  const updated = { ...d, status, updatedAt: new Date().toISOString() };
+  let patch = {};
+  if (d.status === 'superseded') {
+    // Reactivation is allowed once its successor is gone or revoked, so a bad supersede can be undone.
+    const next = d.supersededBy ? await getDecision(d.supersededBy) : null;
+    if (status !== 'active' || next?.status === 'active') return { ok: false, errors: [`${d.id} was superseded by ${d.supersededBy}; revoke ${d.supersededBy} first, or supersede it instead`] };
+    patch = { supersededBy: null };
+  }
+  const updated = { ...d, ...patch, status, updatedAt: new Date().toISOString() };
   await kvs.set(DEC_PREFIX + d.id, updated);
   await recordEvent({ type: status === 'revoked' ? 'revoked' : 'reactivated', decisionId: d.id, actor: actor?.accountId || null });
   return { ok: true, decision: updated };

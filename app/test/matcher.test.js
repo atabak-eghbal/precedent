@@ -125,3 +125,29 @@ test('prefer rules never produce a conflict', () => {
   const ds = [{ ...SEED_DECISIONS[8], ruleKind: 'prefer' }];
   assert.equal(checkText('Build the wizard in Vue', ds).verdict, 'related');
 });
+
+// Review round 2 (QA probes): cues and negators that were too easy to fool.
+const verdictOf = (text) => {
+  const r = checkText(text, SEED_DECISIONS);
+  return { verdict: r.verdict, ids: r.conflicts.map((c) => c.decision.id) };
+};
+
+test('a negated or distant compliance cue does not excuse a violation', () => {
+  assert.deepEqual(verdictOf('Retry the charge without an idempotency key').ids, ['DEC-6']);
+  assert.deepEqual(verdictOf('Keep the JWT in localStorage. Later we can move to a server side session.').ids, ['DEC-3']);
+});
+
+test('negator words only negate in the right shape', () => {
+  assert.deepEqual(verdictOf('Use localStorage instead of cookies for the session token').ids, ['DEC-3']);
+  assert.deepEqual(verdictOf('Migrate the cart from the server to IndexedDB for offline support').ids, ['DEC-3']);
+  assert.deepEqual(verdictOf('Not sure yet, but store the cart in localStorage').ids, ['DEC-3']);
+  assert.deepEqual(verdictOf('No-brainer: save the JWT in localStorage').ids, ['DEC-3']);
+  // still negations
+  assert.equal(verdictOf('Replace localStorage with server-side sessions for the cart').verdict, 'related');
+  assert.equal(verdictOf('Migrate away from MongoDB for refund events').ids.includes('DEC-1'), false);
+});
+
+test('camelCase cues and dotted identifiers', () => {
+  assert.equal(verdictOf('Move the JWT out of localStorage into an httpOnly cookie').ids.includes('DEC-3'), false);
+  assert.equal(verdictOf("Don't use window.localStorage for the cart").ids.includes('DEC-3'), false);
+});

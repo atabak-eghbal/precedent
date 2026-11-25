@@ -20,7 +20,8 @@ export async function previewRule(input, { days = 90, max = 100, mode = 'user' }
   for (const i of issues) {
     const text = [i.fields?.summary, adfToText(i.fields?.description)].filter(Boolean).join('\n');
     const r = checkText(text, [temp], { project: i.fields?.project?.key });
-    if (r.conflicts.length) matches.push({ key: i.key, summary: i.fields?.summary, evidence: r.conflicts[0].evidence[0]?.quote });
+    const hit = r.conflicts[0] || r.related.find((x) => x.evidence?.length);
+    if (hit) matches.push({ key: i.key, summary: i.fields?.summary, evidence: hit.evidence[0]?.quote });
     else if (r.compliant.length) compliant++;
   }
   return { scanned: issues.length, days, matches, compliant };
@@ -31,7 +32,9 @@ export function selfTest(input, text) {
   const { errors, value } = validateDecisionInput({ title: 'Proposed rule', statement: 'Proposed rule preview', ...input });
   if (errors.length || !text) return null;
   const r = checkText(String(text).slice(0, 2000), [{ id: 'PROPOSED', status: 'active', ...value }], {});
-  return r.conflicts.length ? 'flagged' : r.compliant.length ? 'treated as compliant' : 'not flagged';
+  // A "prefer" rule never blocks; a deviation it reports counts as flagged.
+  const deviates = r.related.some((x) => x.evidence?.length);
+  return r.conflicts.length || deviates ? 'flagged' : r.compliant.length ? 'treated as compliant' : 'not flagged';
 }
 
 export async function previewRuleAction(payload) {

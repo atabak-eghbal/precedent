@@ -40,7 +40,9 @@ export function tokenize(text) {
   let sent = 0;
   let prevEnd = 0;
   while ((m = re.exec(text)) !== null) {
-    if (/[.!?;\n]/.test(text.slice(prevEnd, m.index))) sent++;
+    // A dot only ends a sentence before whitespace: "window.localStorage", "v1.2" and "app.js" stay one sentence.
+    const gap = text.slice(prevEnd, m.index);
+    if (/[!?;\n]/.test(gap) || /\.\s/.test(gap)) sent++;
     prevEnd = m.index + m[0].length;
     const word = m[0];
     const parts = word.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
@@ -64,7 +66,7 @@ export function phraseTokens(phrase) {
 
 // How many text tokens starting at i spell the phrase token: 1 for a direct match, 2-3 when camelCase or spacing split
 // one word ("CouchDB" -> couch db vs "couchdb", "NoSQL" -> no sql vs "nosql"). 0 when no match.
-function consume(content, i, ptok) {
+export function consume(content, i, ptok) {
   if (content[i].norm === ptok) return 1;
   let joined = content[i].lower;
   for (let n = 2; n <= 3 && i + n - 1 < content.length; n++) {
@@ -100,6 +102,27 @@ export function findPhrase(content, phrase, slack = 1) {
   return hits;
 }
 
+// Words that look like negators but are not, given the next word: "no-brainer", "not sure", "not only".
+const FALSE_NEGATION = { no: new Set(['brainer', 'doubt', 'problem', 'worries', 'matter']), not: new Set(['sure', 'only', 'just', 'yet']) };
+// Verbs whose direction matters: "migrate X to IndexedDB" moves toward the thing, "migrate off X" moves away.
+const DIRECTIONAL = new Set(['migrate', 'migrating', 'replace', 'replacing', 'replaced', 'away']);
+const TOWARD = new Set(['to', 'into', 'onto', 'with']);
+
+function negates(allTokens, i, idx, end, own) {
+  const t = allTokens[i];
+  const next = allTokens[i + 1]?.lower;
+  if (FALSE_NEGATION[t.lower]?.has(next)) return false;
+  // "instead" negates only as "instead of <the thing>", never "<the thing> instead of cookies".
+  if (t.lower === 'instead') return next === 'of' && i < idx;
+  if (DIRECTIONAL.has(t.lower)) {
+    // A "to/into/with" between the verb and the matched words, right before one of them, means moving toward it.
+    for (let k = i + 1; k <= end; k++) {
+      if (TOWARD.has(allTokens[k].lower) && [k + 1, k + 2, k + 3].some((j) => own.has(j))) return false;
+    }
+  }
+  return true;
+}
+
 // A negator shortly before the match, or inside a paired match ("keep carts on the server and drop the localStorage
 // fallback"), means the text moves away from the thing.
 export function isNegated(allTokens, contentList, hit, window = 6) {
@@ -112,7 +135,7 @@ export function isNegated(allTokens, contentList, hit, window = 6) {
   for (let i = Math.max(0, idx - window); i < end; i++) {
     const t = allTokens[i];
     if (t.sent !== sent && i < idx) continue;
-    if (!own.has(i) && NEGATORS.has(t.lower)) return t.raw;
+    if (!own.has(i) && NEGATORS.has(t.lower) && negates(allTokens, i, idx, end, own)) return t.raw;
   }
   // Passive negation right after the match, same sentence: "MongoDB is banned", "localStorage is not allowed".
   for (let i = end + 1; i <= Math.min(allTokens.length - 1, end + 3); i++) {
@@ -124,6 +147,10 @@ export function isNegated(allTokens, contentList, hit, window = 6) {
 }
 
 const flat = (t) => t.replace(/[ \t]*\n+\s*/g, ' · ').replace(/\s+/g, ' ');
+
+export function isNegator(word) {
+  return NEGATORS.has(word);
+}
 
 export function excerpt(text, start, end, pad = 60) {
   let s = Math.max(0, start - pad);
