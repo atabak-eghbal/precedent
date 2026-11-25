@@ -190,7 +190,7 @@ export function checkText(rawText, decisions, ctx = {}) {
         const negator = isNegated(all, content, hit);
         const exception = negator ? null : nearException(all, content, hit, exHits);
         if (negator || exception) softEvidence.push({ trigger: trig, quote, reason: negator ? `preceded by "${negator}"` : `near "${exception}"` });
-        else evidence.push({ trigger: trig, quote });
+        else evidence.push({ trigger: trig, quote, start, end });
       }
     }
     const similarity = cosine(termVector(contentTokens(tokenize(decisionText(d)))), textVec, idf);

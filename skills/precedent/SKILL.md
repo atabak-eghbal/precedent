@@ -15,8 +15,18 @@ already ruled out.
 1. A site admin enables "Expose tools to MCP-compatible apps" for Precedent in
    admin.atlassian.com > Apps > Sites > (site) > Connected apps > Precedent (every installation).
 2. Add the server to your client, for example in Claude Code:
-   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<app-id>`
+   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/a98d10aa-4faa-4e3b-bd4a-7ead76e292bc`
    then run `/mcp`, choose the server and sign in with your Atlassian account.
+3. Optional but recommended: make the check part of committing. Copy `hooks/commit-guard.sh` into the repository
+   and add it as a Claude Code hook in `.claude/settings.json`:
+
+   ```json
+   { "hooks": { "PreToolUse": [ { "matcher": "Bash",
+       "hooks": [ { "type": "command", "command": "skills/precedent/hooks/commit-guard.sh" } ] } ] } }
+   ```
+
+   `git commit` is then blocked until the staged diff has been checked with `check-diff`; any later change to the
+   staged files needs a new check.
 
 ## When to use
 
@@ -34,7 +44,11 @@ frontend frameworks, or anything architectural. Also when the user asks "are we 
      alternative only after the user agrees, or stop if they want to ask the owner.
    - `related`: proceed, and keep the related decisions in mind; mention them in your summary.
    - `clear`: proceed.
-4. When the user and the owner agree to change a past decision, record the new one with `record-decision`
+4. Before committing, call `check-diff` with `diff` set to the output of `git diff --cached` and `intent` set to the
+   commit message. It checks only the lines you added, file by file, and reports conflicts as `file:line`. On a
+   conflict, fix those lines or stop and tell the user; otherwise commit (with the hook installed, run
+   `hooks/commit-guard.sh --mark` first).
+5. When the user and the owner agree to change a past decision, record the new one with `record-decision`
    (with `supersedes` set to the old id) instead of silently diverging.
 
 ## Other tools

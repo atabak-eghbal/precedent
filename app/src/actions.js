@@ -1,5 +1,6 @@
 // Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
+import { checkDiff } from './domain/diff.js';
 import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
 import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount } from './atlassian.js';
 import { syncOne } from './connector.js';
@@ -53,6 +54,32 @@ export async function checkPlan(payload, context) {
   const result = checkText(text, decisions, { paths: splitList(payload?.paths), project: payload?.project || undefined });
   await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
   return compact(result, 'this plan');
+}
+
+// check-diff: a unified diff (git diff --cached, a pull request) from a coding agent. Only added lines count; each
+// file is checked with its own path, and evidence points at file:line.
+export async function checkDiffAction(payload, context) {
+  const diff = String(payload?.diff || '');
+  if (diff.trim().length < 5) return { error: 'Provide the output of `git diff` (or `git diff --cached`) in "diff".' };
+  const r = checkDiff(diff, await listDecisions(), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
+  await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: r.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  const first = r.conflicts[0];
+  return {
+    headline: first
+      ? `CONFLICT: this change goes against ${first.decision.id} "${first.decision.title}" at ${first.evidence[0].file || 'line'}:${first.evidence[0].line}.`
+      : r.verdict === 'related'
+        ? 'NO CONFLICT: the change touches recorded decisions but appears to comply.'
+        : `CLEAR: no recorded decision applies to the ${r.linesChecked} added lines in ${r.filesChecked} files.`,
+    verdict: r.verdict,
+    conflicts: r.conflicts.map((c) => ({ ...c.decision, evidence: c.evidence.map((e) => `${e.file || 'snippet'}:${e.line}  ${e.code}`) })),
+    intentConflicts: r.intentConflicts.map((c) => ({ id: c.decision.id, title: c.decision.title, evidence: c.evidence })),
+    compliant: r.compliant.map((d) => ({ id: d.id, title: d.title })),
+    filesChecked: r.filesChecked,
+    linesChecked: r.linesChecked,
+    guidance: first
+      ? 'Do not commit this change. Rewrite the flagged lines to comply with the decision, or ask its owner to supersede it. Cite the decision id and file:line.'
+      : 'No recorded decision blocks this change.',
+  };
 }
 
 // check-work-item: a Jira work item by key (defaults to the item the user is viewing).

@@ -87,6 +87,7 @@ modules:
         - read-confluence-page
         - check-my-work
         - preview-rule
+        - check-diff
   graph:connector:
     - key: decision-connector
       name: Precedent
@@ -173,6 +174,29 @@ modules:
           type: string
           required: false
           description: Optional Jira space (project) key to scope the check, e.g. PP
+    - key: check-diff
+      name: Check code diff against decisions
+      function: checkDiffAction
+      actionVerb: GET
+      description: |
+        Checks a unified diff (git diff, a pull request) against the team's recorded decisions before it is committed.
+        Only added lines count; evidence points at file:line. Call before committing code.
+      inputs:
+        diff:
+          title: Unified diff
+          type: string
+          required: true
+          description: Output of git diff or git diff --cached (unified format), or a code snippet.
+        intent:
+          title: Change intent
+          type: string
+          required: false
+          description: Optional commit message or work item summary explaining what the change is for.
+        project:
+          title: Jira space key
+          type: string
+          required: false
+          description: Optional Jira space (project) key to scope the check, e.g. PAY
     - key: check-work-item
       name: Check work item against decisions
       function: checkWorkItem
@@ -298,6 +322,7 @@ modules:
       name: Precedent
       tools:
         - check-plan
+        - check-diff
         - check-work-item
         - search-decisions
         - get-decision
@@ -321,6 +346,8 @@ modules:
       handler: index.onConnectionChange
     - key: checkMyWorkAction
       handler: index.checkMyWorkAction
+    - key: checkDiffAction
+      handler: index.checkDiffAction
     - key: onIssueEvent
       handler: index.onIssueEvent
     - key: devTrigger
