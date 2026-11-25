@@ -8,7 +8,7 @@ const STOPWORDS = new Set(
 
 // Words that, shortly before a trigger, mean the text moves away from the thing (compliance, not violation).
 const NEGATORS = new Set(
-  'no not never without avoid avoiding remove removing removed stop stopping drop dropping deprecate deprecating eliminate eliminating replace replacing replaced instead migrate migrating away ban banned banning forbid forbidden prohibit prohibited prevent preventing disable disabling rid don doesn didn won shouldn mustn isn aren cannot'.split(
+  'no not never without avoid avoiding remove removing removed stop stopping drop dropping deprecate deprecating eliminate eliminating replace replacing replaced instead migrate migrating away ban banned banning forbid forbidden prohibit prohibited prevent preventing disable disabling rid don doesn didn won shouldn mustn isn aren cannot decommission decommissioning decommissioned retire retiring retired sunset sunsetting'.split(
     ' ',
   ),
 );

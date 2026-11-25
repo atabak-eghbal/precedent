@@ -162,3 +162,10 @@ test('every demo work item gives its expected verdict (what new users see first)
   const { DEMO_WORK_ITEMS } = await import('../src/domain/demo-content.js');
   for (const w of DEMO_WORK_ITEMS) assert.equal(checkText(`${w.summary}\n${w.description}`, SEED_DECISIONS).verdict, w.expect, w.ref);
 });
+
+test('retiring the forbidden thing complies; "deprecated" as an adjective does not', () => {
+  assert.equal(verdictOf('Migrate audit data from MongoDB to Postgres and decommission MongoDB').ids.includes('DEC-1'), false);
+  assert.equal(verdictOf('Retire the Vue admin app and rebuild it in React').ids.includes('DEC-9'), false);
+  assert.deepEqual(verdictOf('Retire the old cart service and keep the cart in localStorage').ids, ['DEC-3']);
+  assert.deepEqual(verdictOf('Drop the deprecated currency field from the v1 refunds response').ids, ['DEC-4']);
+});
