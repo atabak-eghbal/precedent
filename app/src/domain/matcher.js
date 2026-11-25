@@ -1,0 +1,165 @@
+// Deterministic guardrail check: code decides the verdict, a model may only explain it.
+import { tokenize, contentTokens, findPhrase, isNegated, excerpt, phraseTokens } from './text.js';
+
+const RELATED_THRESHOLD = 0.18;
+
+function decisionText(d) {
+  return [d.title, d.statement, d.subject, (d.triggers || []).join(' ')].filter(Boolean).join(' ');
+}
+
+function termVector(tokens) {
+  const v = new Map();
+  for (const t of tokens) v.set(t.norm, (v.get(t.norm) || 0) + 1);
+  return v;
+}
+
+function idfFor(decisions) {
+  const df = new Map();
+  for (const d of decisions) {
+    for (const term of new Set(contentTokens(tokenize(decisionText(d))).map((t) => t.norm))) {
+      df.set(term, (df.get(term) || 0) + 1);
+    }
+  }
+  const n = decisions.length || 1;
+  return (term) => Math.log(1 + n / (1 + (df.get(term) || 0)));
+}
+
+function cosine(a, b, idf) {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (const [t, w] of a) {
+    const x = w * idf(t);
+    na += x * x;
+    if (b.has(t)) dot += x * b.get(t) * idf(t);
+  }
+  for (const [t, w] of b) {
+    const y = w * idf(t);
+    nb += y * y;
+  }
+  return na && nb ? dot / Math.sqrt(na * nb) : 0;
+}
+
+function globToRegex(glob) {
+  const esc = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*');
+  return new RegExp('^' + esc + '$');
+}
+
+export function inScope(decision, ctx = {}) {
+  const s = decision.scope || {};
+  if (s.projects?.length && ctx.project && !s.projects.includes(ctx.project)) return false;
+  if (s.paths?.length && ctx.paths?.length) {
+    const res = s.paths.map(globToRegex);
+    if (!ctx.paths.some((p) => res.some((r) => r.test(p)))) return false;
+  }
+  return true;
+}
+
+function nearException(content, hit, exceptions, window = 6) {
+  for (const ex of exceptions || []) {
+    const exHits = findPhrase(content, ex, 0);
+    for (const e of exHits) {
+      if (Math.abs(e.from - hit.to) <= window || Math.abs(hit.from - e.to) <= window) return ex;
+    }
+  }
+  return null;
+}
+
+export function summarize(d) {
+  return {
+    id: d.id,
+    title: d.title,
+    statement: d.statement,
+    ruleKind: d.ruleKind,
+    owner: d.owner?.displayName || null,
+    ownerAccountId: d.owner?.accountId || null,
+    decidedAt: d.decidedAt || null,
+    source: d.source || null,
+    status: d.status,
+    supersededBy: d.supersededBy || null,
+  };
+}
+
+/**
+ * @param {string} text  ticket summary + description, a page, or a coding agent's plan
+ * @param {object[]} decisions  stored decisions (any status)
+ * @param {{project?: string, paths?: string[]}} ctx
+ */
+export function checkText(text, decisions, ctx = {}) {
+  const all = tokenize(text || '');
+  const content = contentTokens(all);
+  const textVec = termVector(content);
+  const idf = idfFor(decisions);
+
+  const conflicts = [];
+  const related = [];
+  const compliant = [];
+
+  for (const d of decisions) {
+    if (!inScope(d, ctx)) continue;
+    const evidence = [];
+    const softEvidence = [];
+    for (const trig of d.triggers || []) {
+      for (const hit of findPhrase(content, trig)) {
+        const start = content[hit.from].start;
+        const end = content[hit.to].end;
+        const quote = excerpt(text, start, end);
+        const negator = isNegated(all, content, hit);
+        const exception = negator ? null : nearException(content, hit, d.exceptions);
+        if (negator || exception) softEvidence.push({ trigger: trig, quote, reason: negator ? `preceded by "${negator}"` : `near "${exception}"` });
+        else evidence.push({ trigger: trig, quote });
+      }
+    }
+    const similarity = cosine(termVector(contentTokens(tokenize(decisionText(d)))), textVec, idf);
+    const subjectHit = d.subject ? findPhrase(content, d.subject, 1).length > 0 : false;
+    const entry = { decision: summarize(d), similarity: Math.round(similarity * 100) / 100 };
+
+    if (d.status === 'active' && evidence.length) {
+      conflicts.push({ ...entry, evidence: dedupe(evidence) });
+    } else if (d.status !== 'active' && evidence.length) {
+      related.push({ ...entry, evidence: dedupe(evidence), note: `Matches ${d.id}, which is ${d.status}${d.supersededBy ? ` (superseded by ${d.supersededBy})` : ''}.` });
+    } else if (softEvidence.length) {
+      compliant.push({ ...entry, evidence: dedupe(softEvidence), note: 'Mentions the decision but appears to comply with it.' });
+    } else if (similarity >= RELATED_THRESHOLD || subjectHit) {
+      related.push({ ...entry, evidence: [], note: subjectHit ? `Touches "${d.subject}".` : 'Topically related.' });
+    }
+  }
+
+  conflicts.sort((a, b) => b.evidence.length - a.evidence.length || b.similarity - a.similarity);
+  related.sort((a, b) => b.similarity - a.similarity);
+  const verdict = conflicts.length ? 'conflict' : related.length || compliant.length ? 'related' : 'clear';
+  return {
+    verdict,
+    conflicts,
+    related: related.slice(0, 5),
+    compliant: compliant.slice(0, 5),
+    decisionsChecked: decisions.filter((d) => inScope(d, ctx)).length,
+  };
+}
+
+function dedupe(evidence) {
+  const seen = new Set();
+  return evidence.filter((e) => {
+    const k = e.quote.match.toLowerCase() + '|' + e.trigger;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// Free-text search over decisions (for "what have we decided about X?").
+export function searchDecisions(query, decisions, { includeInactive = false, limit = 10 } = {}) {
+  const qv = termVector(contentTokens(tokenize(query || '')));
+  const idf = idfFor(decisions);
+  const qTerms = new Set(phraseTokens(query || ''));
+  return decisions
+    .filter((d) => includeInactive || d.status === 'active')
+    .map((d) => {
+      const score = cosine(termVector(contentTokens(tokenize(decisionText(d)))), qv, idf);
+      const idHit = qTerms.has(String(d.id).toLowerCase().replace('-', '')) || (query || '').toUpperCase().includes(d.id);
+      return { decision: summarize(d), score: idHit ? 1 : Math.round(score * 100) / 100 };
+    })
+    .filter((r) => r.score > 0.05)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}

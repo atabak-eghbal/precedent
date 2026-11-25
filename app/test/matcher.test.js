@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkText, searchDecisions } from '../src/domain/matcher.js';
+import { tokenize, findPhrase, contentTokens } from '../src/domain/text.js';
+import { SEED_DECISIONS } from '../src/domain/seed.js';
+
+// Development set (used for tuning). A separate held-out set will be frozen before evaluation.
+const CASES = [
+  // [text, expected verdict, expected conflicting decision ids]
+  ['Remember the cart between visits by saving it to localStorage', 'conflict', ['DEC-3']],
+  ['Persist the JWT in local storage so users stay logged in', 'conflict', ['DEC-3']],
+  ['Move session storage to server side', 'related', []],
+  ['Remove localStorage usage from the checkout page', 'related', []],
+  ['Add retry logic to payment webhook', 'related', []],
+  ['Retry the charge up to 3 times when the processor times out', 'conflict', ['DEC-6']],
+  ['Retry the charge with an idempotency key when the processor times out', 'related', []],
+  ['Store refund audit events in a new MongoDB collection', 'conflict', ['DEC-1']],
+  ['Add a Redis cache in front of the product catalogue', 'clear', []],
+  ['Checkout service should call the card processor API directly to cut latency', 'conflict', ['DEC-2']],
+  ['Rename field amount_cents in v1 /charges response to amount', 'conflict', ['DEC-4']],
+  ['Add amount field to /v2 charges response', 'clear', []], // additive v2 change complies; flagging it would be noise
+  ['Log the customer email on failed payments for debugging', 'conflict', ['DEC-5']],
+  ['Log a masked customer email on failed payments', 'related', []],
+  ['Mobile app: poll order status every 2 seconds until paid', 'conflict', ['DEC-8']],
+  ['Build the merchant onboarding wizard in Vue', 'conflict', ['DEC-9']],
+  ['Update the copy on the pricing page', 'clear', []],
+  ['Upgrade checkout library to latest minor version', 'clear', []],
+];
+
+for (const [text, verdict, ids] of CASES) {
+  test(`${verdict}: ${text}`, () => {
+    const r = checkText(text, SEED_DECISIONS);
+    assert.equal(r.verdict, verdict, JSON.stringify({ conflicts: r.conflicts.map((c) => c.decision.id), related: r.related.map((c) => c.decision.id), compliant: r.compliant.map((c) => c.decision.id) }));
+    assert.deepEqual(r.conflicts.map((c) => c.decision.id).sort(), ids.sort());
+  });
+}
+
+test('superseded decision is not reported as a conflict, the active successor is', () => {
+  const r = checkText('poll order status every 5 seconds', SEED_DECISIONS);
+  assert.deepEqual(r.conflicts.map((c) => c.decision.id), ['DEC-8']);
+  assert.ok(r.related.some((x) => x.decision.id === 'DEC-7' && /superseded by DEC-8/.test(x.note)));
+});
+
+test('evidence quotes the original text', () => {
+  const text = 'We will keep the cart in localStorage for guests.';
+  const r = checkText(text, SEED_DECISIONS);
+  const ev = r.conflicts[0].evidence[0];
+  assert.equal(ev.quote.match, 'localStorage');
+  assert.ok(text.includes(ev.quote.before.trim()));
+});
+
+test('path scope: DEC-2 only applies to services/** and web/**', () => {
+  const text = 'Use the processor SDK to charge the card';
+  assert.equal(checkText(text, SEED_DECISIONS, { paths: ['tools/scripts/backfill.js'] }).conflicts.length, 0);
+  assert.equal(checkText(text, SEED_DECISIONS, { paths: ['services/checkout/pay.ts'] }).conflicts[0].decision.id, 'DEC-2');
+});
+
+test('camelCase and stemming', () => {
+  const c = contentTokens(tokenize('saving sessionStorage values'));
+  assert.equal(findPhrase(c, 'session storage').length, 1);
+});
+
+test('search finds decisions by topic and id', () => {
+  assert.equal(searchDecisions('what did we decide about browser storage for sessions?', SEED_DECISIONS)[0].decision.id, 'DEC-3');
+  assert.equal(searchDecisions('DEC-4', SEED_DECISIONS)[0].decision.id, 'DEC-4');
+  assert.equal(searchDecisions('which database should new services use', SEED_DECISIONS)[0].decision.id, 'DEC-1');
+});

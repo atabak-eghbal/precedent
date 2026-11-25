@@ -1,0 +1,273 @@
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, {
+  Box,
+  Button,
+  DynamicTable,
+  Em,
+  Heading,
+  Inline,
+  Label,
+  Lozenge,
+  SectionMessage,
+  Select,
+  Spinner,
+  Stack,
+  Strong,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  Text,
+  TextArea,
+  Textfield,
+  xcss,
+} from '@forge/react';
+import { invoke } from '@forge/bridge';
+
+const pad = xcss({ paddingBlock: 'space.200' });
+const quoteStyle = xcss({ backgroundColor: 'color.background.neutral', padding: 'space.100', borderRadius: 'border.radius' });
+
+const statusLozenge = (s) => <Lozenge appearance={s === 'active' ? 'success' : s === 'superseded' ? 'moved' : 'removed'}>{s}</Lozenge>;
+const ruleLozenge = (k) => <Lozenge appearance={k === 'forbid' ? 'removed' : k === 'require' ? 'inprogress' : 'default'}>{k}</Lozenge>;
+
+const DecisionsTab = ({ decisions, reload }) => {
+  const [busy, setBusy] = useState(null);
+  const toggle = async (d) => {
+    setBusy(d.id);
+    await invoke('setStatus', { id: d.id, status: d.status === 'active' ? 'revoked' : 'active' });
+    setBusy(null);
+    reload();
+  };
+  const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', ''].map((c, i) => ({ key: String(i), content: c })) };
+  const rows = decisions.map((d) => ({
+    key: d.id,
+    cells: [
+      { key: 'id', content: <Strong>{d.id}</Strong> },
+      {
+        key: 'title',
+        content: (
+          <Stack space="space.050">
+            <Text>
+              <Strong>{d.title}</Strong>
+            </Text>
+            <Text>{d.statement}</Text>
+            <Text>
+              <Em>{[d.source?.title, d.supersededBy ? `superseded by ${d.supersededBy}` : null, d.supersedes ? `supersedes ${d.supersedes}` : null].filter(Boolean).join(' · ')}</Em>
+            </Text>
+          </Stack>
+        ),
+      },
+      { key: 'rule', content: ruleLozenge(d.ruleKind) },
+      { key: 'owner', content: d.owner?.displayName || '—' },
+      { key: 'decided', content: d.decidedAt || '—' },
+      { key: 'status', content: statusLozenge(d.status) },
+      {
+        key: 'act',
+        content:
+          d.status === 'superseded' ? null : (
+            <Button appearance="subtle" isDisabled={busy === d.id} onClick={() => toggle(d)}>
+              {d.status === 'active' ? 'Revoke' : 'Reactivate'}
+            </Button>
+          ),
+      },
+    ],
+  }));
+  const active = decisions.filter((d) => d.status === 'active').length;
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.200">
+        <Text>{`${active} active decisions guard new work in Jira, Rovo and connected coding agents.`}</Text>
+        <DynamicTable head={head} rows={rows} rowsPerPage={20} />
+      </Stack>
+    </Box>
+  );
+};
+
+const TryTab = () => {
+  const [text, setText] = useState('Remember the cart between visits by saving it to localStorage');
+  const [res, setRes] = useState(null);
+  const run = async () => setRes(await invoke('checkText', { text }));
+  const r = res?.result;
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.200">
+        <Text>Paste a ticket, a design note or a coding agent's plan. The verdict comes from the stored guardrails, not a model.</Text>
+        <TextArea value={text} onChange={(e) => setText(e.target.value)} />
+        <Inline>
+          <Button appearance="primary" onClick={run}>
+            Check against decisions
+          </Button>
+        </Inline>
+        {res?.error ? <SectionMessage appearance="warning"><Text>{res.error}</Text></SectionMessage> : null}
+        {r ? (
+          <Stack space="space.150">
+            <Inline space="space.100">
+              {r.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : r.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="success">clear</Lozenge>}
+              <Text>{`${r.decisionsChecked} decisions checked`}</Text>
+            </Inline>
+            {r.conflicts.map((c) => (
+              <SectionMessage key={c.decision.id} appearance="error" title={`${c.decision.id} · ${c.decision.title}`}>
+                <Text>{c.decision.statement}</Text>
+                {c.evidence.slice(0, 2).map((e, i) => (
+                  <Box key={i} xcss={quoteStyle}>
+                    <Text>
+                      {e.quote.before}
+                      <Strong>{e.quote.match}</Strong>
+                      {e.quote.after}
+                    </Text>
+                  </Box>
+                ))}
+              </SectionMessage>
+            ))}
+            {[...r.compliant, ...r.related].map((x) => (
+              <SectionMessage key={x.decision.id} appearance="discovery" title={`${x.decision.id} · ${x.decision.title}`}>
+                <Text>
+                  <Em>{x.note}</Em>
+                </Text>
+              </SectionMessage>
+            ))}
+          </Stack>
+        ) : null}
+      </Stack>
+    </Box>
+  );
+};
+
+const RULES = [
+  { label: 'Forbid', value: 'forbid' },
+  { label: 'Require', value: 'require' },
+  { label: 'Prefer', value: 'prefer' },
+];
+
+const RecordTab = ({ decisions, reload }) => {
+  const empty = { title: '', statement: '', rationale: '', ruleKind: 'forbid', subject: '', triggers: '', exceptions: '', ownerName: '', sourceTitle: '', supersedes: '' };
+  const [f, setF] = useState(empty);
+  const [res, setRes] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const active = decisions.filter((d) => d.status === 'active').map((d) => ({ label: `${d.id} · ${d.title}`, value: d.id }));
+  const save = async () => {
+    const r = await invoke('createDecision', f);
+    setRes(r);
+    if (r.ok) {
+      setF(empty);
+      reload();
+    }
+  };
+  const field = (k, label, ph, area) => (
+    <Stack space="space.050">
+      <Label labelFor={k}>{label}</Label>
+      {area ? <TextArea id={k} value={f[k]} placeholder={ph} onChange={set(k)} /> : <Textfield id={k} value={f[k]} placeholder={ph} onChange={set(k)} />}
+    </Stack>
+  );
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.150">
+        {field('title', 'Title', 'No session or cart data in browser storage')}
+        {field('statement', 'Decision', 'What was decided, in one or two sentences', true)}
+        <Stack space="space.050">
+          <Label labelFor="ruleKind">Rule</Label>
+          <Select inputId="ruleKind" options={RULES} value={RULES.find((o) => o.value === f.ruleKind)} onChange={(o) => setF({ ...f, ruleKind: o.value })} />
+        </Stack>
+        {field('triggers', 'Violation triggers', 'Phrases that indicate new work breaks this decision, comma separated (e.g. localStorage, session storage)', true)}
+        {field('exceptions', 'Compliance cues', 'Phrases that mean the work complies when near a trigger (e.g. server side, httpOnly cookie)')}
+        {field('rationale', 'Why', 'The reason, so people can judge exceptions', true)}
+        {field('ownerName', 'Owner', 'Who can supersede it')}
+        {field('sourceTitle', 'Source', 'Page, meeting or ticket where it was decided')}
+        <Stack space="space.050">
+          <Label labelFor="supersedes">Supersedes (optional)</Label>
+          <Select inputId="supersedes" isClearable options={active} onChange={(o) => setF({ ...f, supersedes: o ? o.value : '' })} />
+        </Stack>
+        <Inline>
+          <Button appearance="primary" onClick={save}>
+            Record decision
+          </Button>
+        </Inline>
+        {res ? (
+          res.ok ? (
+            <SectionMessage appearance="success" title={`Recorded ${res.decision.id}`}>
+              <Text>New work matching its triggers is now flagged.</Text>
+            </SectionMessage>
+          ) : (
+            <SectionMessage appearance="warning" title="Not recorded">
+              <Text>{res.errors.join('; ')}</Text>
+            </SectionMessage>
+          )
+        ) : null}
+      </Stack>
+    </Box>
+  );
+};
+
+const ActivityTab = () => {
+  const [events, setEvents] = useState(null);
+  useEffect(() => {
+    invoke('activity').then((r) => setEvents(r.events));
+  }, []);
+  if (!events) return <Spinner />;
+  const checks = events.filter((e) => e.type === 'check');
+  const caught = checks.filter((e) => e.verdict === 'conflict').length;
+  const describe = (e) =>
+    e.type === 'check'
+      ? `Check (${e.source}${e.workItem ? ' ' + e.workItem : ''}): ${e.verdict}${e.conflicts?.length ? ' — ' + e.conflicts.join(', ') : ''}`
+      : e.type === 'acknowledged'
+        ? `${e.workItem} proceeded despite ${e.decisionId}: “${e.reason}”`
+        : e.type === 'asked-owner'
+          ? `${e.workItem}: asked the owner of ${e.decisionId}`
+          : `${e.decisionId} ${e.type}${e.by ? ' by ' + e.by : ''}`;
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.150">
+        <Text>{`${checks.length} checks, ${caught} conflicts caught.`}</Text>
+        {events.slice(0, 40).map((e, i) => (
+          <Text key={i}>
+            <Em>{e.at.slice(0, 16).replace('T', ' ')}</Em> {describe(e)}
+          </Text>
+        ))}
+      </Stack>
+    </Box>
+  );
+};
+
+const App = () => {
+  const [decisions, setDecisions] = useState(null);
+  const reload = () => invoke('listDecisions').then((r) => setDecisions(r.decisions));
+  useEffect(() => {
+    reload();
+  }, []);
+  return (
+    <Stack space="space.200">
+      <Heading size="large">Decision Register</Heading>
+      <Text>Decisions your team already made, enforced as guardrails on new work.</Text>
+      {!decisions ? (
+        <Spinner label="Loading decisions" />
+      ) : (
+        <Tabs id="register-tabs">
+          <TabList>
+            <Tab>Decisions</Tab>
+            <Tab>Try a check</Tab>
+            <Tab>Record a decision</Tab>
+            <Tab>Activity</Tab>
+          </TabList>
+          <TabPanel>
+            <DecisionsTab decisions={decisions} reload={reload} />
+          </TabPanel>
+          <TabPanel>
+            <TryTab />
+          </TabPanel>
+          <TabPanel>
+            <RecordTab decisions={decisions} reload={reload} />
+          </TabPanel>
+          <TabPanel>
+            <ActivityTab />
+          </TabPanel>
+        </Tabs>
+      )}
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);

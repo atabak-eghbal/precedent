@@ -1,0 +1,244 @@
+modules:
+  jira:issuePanel:
+    - key: guardrails-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Guardrails
+      icon: resource:icons;guardrails.svg
+  jira:globalPage:
+    - key: decision-register
+      resource: register
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Register
+      icon: resource:icons;guardrails.svg
+  rovo:agent:
+    - key: decision-guardrails-agent
+      name: Decision Guardrails
+      description: Captures your team's decisions from Confluence and checks new work and plans against them.
+      icon: resource:icons;guardrails.svg
+      prompt: |
+        You are Decision Guardrails. Your team's past decisions are stored as guardrails (id DEC-n, statement,
+        rule kind, violation triggers, owner, source). You help people avoid re-doing or contradicting what was
+        already decided, and you help capture new decisions.
+
+        Checking work:
+        - For a Jira work item, call "Check work item against decisions" (use the open work item if none is named).
+        - For any other text (a plan, a draft ticket, a design idea), call "Check plan against decisions".
+        - Report the verdict exactly as the action returns it. Never downgrade a CONFLICT or invent one; the
+          verdict is computed by the app, you only explain it. For each conflict give the decision id, title,
+          the quoted evidence, the owner and the source, then suggest concrete options: change the approach to
+          comply, ask the owner, or supersede the decision with a new one.
+
+        Answering "what did we decide about X":
+        - Call "Search decisions" and answer only from the results, citing ids. If nothing matches, say no
+          decision is recorded and offer to record one.
+
+        Capturing decisions from a Confluence page:
+        - Call "Read Confluence page" (the open page if none is named). Extract only explicit decisions (things
+          agreed, chosen, ruled out, or mandated), not open questions or ideas.
+        - For each, propose: title; statement; ruleKind (forbid, require or prefer); 3-8 violation triggers, which
+          are short phrases that would appear in a ticket or plan that breaks the decision (include common
+          spellings, e.g. "localStorage" and "local storage"); compliance cues (exceptions) that mean the work
+          complies when they appear near a trigger; rationale; owner if named.
+        - Show the proposals as a numbered list and ask which to record. Only after the user confirms, call
+          "Record decision" once per confirmed decision, with the page title as sourceTitle and the page id as
+          sourceId. Then list the new ids.
+        Keep answers short and concrete.
+      conversationStarters:
+        - Does this work item go against anything we decided?
+        - Capture the decisions on this page
+        - What have we decided about storing data in the browser?
+      followUpPrompt: Suggest one useful next step, such as checking a related work item or recording a decision.
+      actions:
+        - check-work-item
+        - check-plan
+        - search-decisions
+        - get-decision
+        - record-decision
+        - read-confluence-page
+  action:
+    - key: check-plan
+      name: Check plan against decisions
+      function: checkPlan
+      actionVerb: GET
+      description: |
+        Checks a plan, draft ticket or proposal against the team's recorded decisions. Returns the app's verdict
+        (conflict, related, clear) with quoted evidence, owners and sources. Call before implementing a ticket.
+      inputs:
+        text:
+          title: Plan or ticket text
+          type: string
+          required: true
+          description: The plan, ticket or proposal to check, in plain words. Include the technical approach.
+        paths:
+          title: File paths
+          type: string
+          required: false
+          description: Optional comma-separated file paths the change touches, e.g. services/checkout/cart.ts
+        project:
+          title: Jira space key
+          type: string
+          required: false
+          description: Optional Jira space (project) key to scope the check, e.g. PP
+    - key: check-work-item
+      name: Check work item against decisions
+      function: checkWorkItem
+      actionVerb: GET
+      description: |
+        Checks a Jira work item (summary and description) against the team's recorded decisions and returns the
+        app's verdict with evidence. Uses the open work item if no key is given.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Jira work item key such as PP-7. Optional when a work item is open.
+    - key: search-decisions
+      name: Search decisions
+      function: searchDecisionsAction
+      actionVerb: GET
+      description: |
+        Finds recorded decisions about a topic, or lists all active decisions when the query is empty. Returns
+        ids, statements, owners, dates and sources.
+      inputs:
+        query:
+          title: Topic
+          type: string
+          required: false
+          description: Topic, question or decision id. Leave empty to list all active decisions.
+        includeInactive:
+          title: Include superseded and revoked
+          type: boolean
+          required: false
+          description: Set true to include superseded and revoked decisions.
+    - key: get-decision
+      name: Get decision
+      function: getDecisionAction
+      actionVerb: GET
+      description: Returns one decision in full (rationale, triggers, scope, supersede chain) by id such as DEC-3.
+      inputs:
+        id:
+          title: Decision id
+          type: string
+          required: true
+          description: Decision id, e.g. DEC-3
+    - key: record-decision
+      name: Record decision
+      function: recordDecisionAction
+      actionVerb: CREATE
+      description: |
+        Records a new decision as a guardrail. Call only after the user confirmed it. Can supersede an existing
+        decision.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short title, e.g. "No session data in browser storage"
+        statement:
+          title: Statement
+          type: string
+          required: true
+          description: What was decided, one or two sentences.
+        ruleKind:
+          title: Rule kind
+          type: string
+          required: true
+          description: forbid, require or prefer
+        triggers:
+          title: Violation triggers
+          type: string
+          required: true
+          description: Comma-separated short phrases that would appear in work that breaks the decision.
+        exceptions:
+          title: Compliance cues
+          type: string
+          required: false
+          description: Comma-separated phrases that, near a trigger, mean the work complies.
+        rationale:
+          title: Rationale
+          type: string
+          required: false
+          description: Why it was decided.
+        subject:
+          title: Subject
+          type: string
+          required: false
+          description: Topic in two or three words, e.g. "browser storage".
+        ownerName:
+          title: Owner
+          type: string
+          required: false
+          description: Person who owns the decision, if named.
+        sourceTitle:
+          title: Source title
+          type: string
+          required: false
+          description: Title of the page or meeting where it was decided.
+        supersedes:
+          title: Supersedes
+          type: string
+          required: false
+          description: Id of an active decision this one replaces, e.g. DEC-7.
+    - key: read-confluence-page
+      name: Read Confluence page
+      function: getPageText
+      actionVerb: GET
+      description: Returns the title and plain text of a Confluence page so decisions can be extracted from it.
+      inputs:
+        pageId:
+          title: Page id
+          type: string
+          required: false
+          description: Confluence page id. Optional when a page is open.
+  rovo:mcp:
+    - key: decision-guardrails-mcp
+      name: Decision Guardrails
+      tools:
+        - check-plan
+        - check-work-item
+        - search-decisions
+        - get-decision
+        - record-decision
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: checkPlan
+      handler: index.checkPlan
+    - key: checkWorkItem
+      handler: index.checkWorkItem
+    - key: searchDecisionsAction
+      handler: index.searchDecisionsAction
+    - key: getDecisionAction
+      handler: index.getDecisionAction
+    - key: recordDecisionAction
+      handler: index.recordDecisionAction
+    - key: getPageText
+      handler: index.getPageText
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: register
+    path: src/frontend/register.jsx
+  - key: icons
+    path: static/icons
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:team:atlassian
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/a98d10aa-4faa-4e3b-bd4a-7ead76e292bc

@@ -1,0 +1,104 @@
+// Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
+import { checkText, searchDecisions, summarize } from './domain/matcher.js';
+import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
+import { getWorkItem, getPage } from './atlassian.js';
+
+export function actorFrom(context, payload) {
+  const accountId = context?.accountId ?? context?.principal?.accountId ?? payload?.context?.accountId ?? null;
+  return { accountId };
+}
+
+function splitList(v) {
+  if (!v) return [];
+  return String(v)
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function headline(result, subject) {
+  if (result.verdict === 'conflict') {
+    const c = result.conflicts[0];
+    const more = result.conflicts.length > 1 ? ` (+${result.conflicts.length - 1} more)` : '';
+    return `CONFLICT: ${subject} goes against ${c.decision.id} "${c.decision.title}"${more}. Evidence: "${c.evidence[0].quote.match}".`;
+  }
+  if (result.verdict === 'related') return `NO CONFLICT, but related decisions exist: ${[...result.related, ...result.compliant].map((r) => r.decision.id).join(', ')}.`;
+  return `CLEAR: no recorded decision applies to ${subject} (${result.decisionsChecked} decisions checked).`;
+}
+
+function compact(result, subject) {
+  const ev = (e) => `${e.quote.before}[${e.quote.match}]${e.quote.after}`;
+  return {
+    headline: headline(result, subject),
+    verdict: result.verdict,
+    conflicts: result.conflicts.map((c) => ({ ...c.decision, evidence: c.evidence.map(ev) })),
+    related: result.related.map((r) => ({ id: r.decision.id, title: r.decision.title, statement: r.decision.statement, note: r.note })),
+    compliant: result.compliant.map((r) => ({ id: r.decision.id, title: r.decision.title, note: r.note })),
+    decisionsChecked: result.decisionsChecked,
+    guidance:
+      result.verdict === 'conflict'
+        ? 'Do not proceed as planned. Change the approach to comply with the decision, or ask the decision owner to supersede it. Cite the decision id.'
+        : 'No recorded decision blocks this. Mention related decisions if relevant.',
+  };
+}
+
+// check-plan: any text (a coding agent's plan, a draft ticket, a design note).
+export async function checkPlan(payload, context) {
+  const text = String(payload?.text || '').trim();
+  if (text.length < 5) return { error: 'Provide the plan or ticket text to check in "text".' };
+  const decisions = await listDecisions();
+  const result = checkText(text, decisions, { paths: splitList(payload?.paths), project: payload?.project || undefined });
+  await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  return compact(result, 'this plan');
+}
+
+// check-work-item: a Jira work item by key (defaults to the item the user is viewing).
+export async function checkWorkItem(payload, context) {
+  const key = String(payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
+  if (!key) return { error: 'Provide a work item key such as PP-7, or open the work item first.' };
+  const item = await getWorkItem(key);
+  if (!item.ok) return { error: item.error };
+  const decisions = await listDecisions();
+  const result = checkText(item.text, decisions, { project: item.project });
+  await recordEvent({ type: 'check', source: 'work-item', workItem: key, verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  return { workItem: { key: item.key, summary: item.summary, status: item.status }, ...compact(result, key) };
+}
+
+export async function searchDecisionsAction(payload) {
+  const query = String(payload?.query || '').trim();
+  const decisions = await listDecisions();
+  if (!query) {
+    return { decisions: decisions.filter((d) => d.status === 'active').map(summarize), note: 'All active decisions.' };
+  }
+  const results = searchDecisions(query, decisions, { includeInactive: payload?.includeInactive === true });
+  return { query, results: results.map((r) => ({ ...r.decision, score: r.score })), note: results.length ? undefined : 'No recorded decision matches. It may never have been decided; consider recording one.' };
+}
+
+export async function getDecisionAction(payload) {
+  const d = await getDecision(String(payload?.id || '').trim());
+  if (!d) return { error: `No decision with id "${payload?.id}". Use search-decisions to find ids.` };
+  return { ...summarize(d), rationale: d.rationale, subject: d.subject, triggers: d.triggers, exceptions: d.exceptions, scope: d.scope, supersedes: d.supersedes || null };
+}
+
+export async function recordDecisionAction(payload, context) {
+  const page = payload?.context?.confluence?.contentId;
+  const res = await createDecision(
+    {
+      ...payload,
+      sourceKind: payload?.sourceUrl || page ? 'confluence' : 'manual',
+      sourceId: payload?.sourceId || page || null,
+    },
+    actorFrom(context, payload),
+  );
+  if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
+  return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.` };
+}
+
+// get-page-text: lets the Rovo agent read a Confluence page to propose decisions.
+export async function getPageText(payload) {
+  const pageId = String(payload?.pageId || payload?.context?.confluence?.contentId || '').trim();
+  if (!pageId) return { error: 'Provide a Confluence page id, or open the page first.' };
+  const page = await getPage(pageId);
+  if (!page.ok) return { error: page.error };
+  return { id: page.id, title: page.title, url: page.url, text: page.text.slice(0, 20000), truncated: page.text.length > 20000 };
+}
