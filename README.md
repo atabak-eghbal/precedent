@@ -91,8 +91,8 @@ flowchart LR
 Requirements: a Jira + Confluence Cloud site where you are an admin (a free Atlassian developer site works), with Rovo
 enabled.
 
-1. **Install** from the installation link: install into Jira, then into Confluence on the same site
-   (the Confluence install is needed to read and create pages).
+1. **Install** from the installation link into Jira, and add Confluence when asked (one
+   installation covers both, with one shared decision store; Confluence is needed to read and create pages).
 2. **Create the demo workspace**: in Jira open **Apps > Decision Register > Demo setup**, keep the space key `PAY` and
    click **Set up demo workspace**. It creates a Confluence space `PAYENG` (one source page per decision plus a meeting
    page to capture from) and a Jira space `PAY` with nine work items (five conflicts, two compliant look-alikes, two
@@ -102,8 +102,7 @@ enabled.
 4. **Try Rovo**: open Rovo chat, pick the **Precedent** agent and ask *"What have we decided about order
    status?"*. On the Confluence page *Platform sync: November 2026*, ask it to *"Capture the decisions on this page"*;
    it proposes three rules, tests each on an example, and records the ones you confirm. Then ask it to check
-   *"Add a GraphQL endpoint to the public merchant API"*. (Rovo lists the agent once per installed product; both
-   entries share the same decisions.)
+   *"Add a GraphQL endpoint to the public merchant API"*.
 5. **Optional, Teamwork Graph publishing**: admin.atlassian.com > Apps > Sites > your site > Connected apps >
    Precedent (Jira) > **Connections > Connect** (name the connection *Precedent*). Decisions then appear in Rovo
    Search within minutes: search *"can we store the cart in the browser"* and Rovo answers from DEC-3.
