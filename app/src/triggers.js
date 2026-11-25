@@ -117,3 +117,28 @@ export async function devTrigger(request) {
   }
   return { statusCode: 200, headers: { 'Content-Type': ['application/json'] }, body: JSON.stringify(out) };
 }
+
+// jira:issueContext status: a lozenge next to the work item's fields ("1 conflict", "acknowledged", "clear"), so the
+// verdict is visible without scrolling to the panel.
+export async function contextStatus(payload) {
+  try {
+    const key = payload?.extension?.issue?.key || payload?.issue?.key || payload?.context?.extension?.issue?.key;
+    if (!key) return { status: { type: 'lozenge', value: { label: 'Precedent', type: 'default' } } };
+    const item = await getWorkItem(key, 'app');
+    if (!item.ok) return { status: { type: 'lozenge', value: { label: 'not checked', type: 'default' } } };
+    const result = checkText(item.text, await listDecisions(), { project: item.project });
+    const acks = new Set(Object.keys(await listAcks(item.key)));
+    const open = result.conflicts.filter((c) => !acks.has(c.decision.id));
+    const value = open.length
+      ? { label: `conflict · ${open.map((c) => c.decision.id).join(', ')}`, type: 'removed' }
+      : result.conflicts.length
+        ? { label: 'acknowledged', type: 'moved' }
+        : result.verdict === 'related'
+          ? { label: 'complies', type: 'success' }
+          : { label: 'clear', type: 'success' };
+    return { status: { type: 'lozenge', value } };
+  } catch (e) {
+    console.error('context status failed', String(e));
+    return { status: { type: 'lozenge', value: { label: 'Precedent', type: 'default' } } };
+  }
+}

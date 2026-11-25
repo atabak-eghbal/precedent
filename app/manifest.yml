@@ -7,6 +7,17 @@ modules:
       render: native
       title: Precedent
       icon: resource:icons;guardrails.svg
+  jira:issueContext:
+    - key: precedent-context
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Precedent
+      label: Check
+      icon: resource:icons;guardrails.svg
+      dynamicProperties:
+        function: context-status
   jira:globalPage:
     - key: decision-register
       resource: register
@@ -302,6 +313,8 @@ modules:
     - key: dev-trigger
       function: devTrigger
   function:
+    - key: context-status
+      handler: index.contextStatus
     - key: previewRuleAction
       handler: index.previewRuleAction
     - key: onConnectionChange
