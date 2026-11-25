@@ -302,3 +302,16 @@ export async function refreshSeedRules() {
   }
   return { updated };
 }
+
+// Decisions recorded from one Confluence page, with how often they caught a conflict (for the page byline).
+export async function pageDecisions(pageId) {
+  if (!pageId) return { decisions: [], caught: 0 };
+  const decisions = (await listDecisions()).filter((d) => String(d.source?.id || '') === String(pageId) && d.status !== 'revoked');
+  if (!decisions.length) return { decisions: [], caught: 0 };
+  const stats = await decisionStats();
+  const flags = await Promise.all(decisions.map((d) => getFlags(d.id)));
+  return {
+    decisions: decisions.map((d, i) => ({ ...d, stats: stats[d.id] || {}, flagged: flags[i] })),
+    caught: decisions.reduce((n, d) => n + (stats[d.id]?.flagged || 0), 0),
+  };
+}

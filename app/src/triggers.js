@@ -155,3 +155,18 @@ export async function contextStatus(payload) {
     return { status: { type: 'lozenge', value: { label: 'Precedent', type: 'default' } } };
   }
 }
+
+// Confluence byline on a decision's source page: "Guards DEC-3 · 4 caught", or an invitation to capture.
+export async function bylineStatus(payload) {
+  try {
+    const pageId = String(payload?.extension?.content?.id || payload?.content?.id || payload?.context?.extension?.content?.id || '');
+    const { pageDecisions } = await import('./store.js');
+    const r = await pageDecisions(pageId);
+    if (!r.decisions.length) return { title: 'Precedent', tooltip: 'No decisions recorded from this page yet. Ask the Precedent agent to capture them.' };
+    const ids = r.decisions.map((d) => d.id).join(', ');
+    return { title: `Guards ${ids}${r.caught ? ` · ${r.caught} caught` : ''}`, tooltip: 'Decisions recorded from this page, enforced on new work' };
+  } catch (e) {
+    console.error('byline status failed', String(e));
+    return { title: 'Precedent' };
+  }
+}

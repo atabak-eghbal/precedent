@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
-import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags } from '../store.js';
+import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags, pageDecisions } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
@@ -67,6 +67,8 @@ define('askOwner', async (req) => {
   if (res.ok) await recordEvent({ type: 'asked-owner', decisionId: d.id, workItem: key, actor: req.context.accountId });
   return res.ok ? { ok: true } : { ok: false, error: `Could not add the comment (HTTP ${res.status}).` };
 });
+
+define('pageDecisions', async (req) => pageDecisions(req.context.extension?.content?.id));
 
 define('listDecisions', async () => ({ decisions: await listDecisions(), stats: await decisionStats() }));
 

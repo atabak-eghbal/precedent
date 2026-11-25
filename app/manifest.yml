@@ -18,6 +18,17 @@ modules:
       icon: resource:icons;guardrails.svg
       dynamicProperties:
         function: context-status
+  confluence:contentBylineItem:
+    - key: precedent-byline
+      resource: byline
+      resolver:
+        function: resolver
+      render: native
+      title: Precedent
+      tooltip: Decisions recorded from this page
+      icon: resource:icons;guardrails.svg
+      dynamicProperties:
+        function: byline-status
   jira:globalPage:
     - key: decision-register
       resource: register
@@ -338,6 +349,8 @@ modules:
     - key: dev-trigger
       function: devTrigger
   function:
+    - key: byline-status
+      handler: index.bylineStatus
     - key: context-status
       handler: index.contextStatus
     - key: previewRuleAction
@@ -371,6 +384,8 @@ resources:
     path: src/frontend/panel.jsx
   - key: register
     path: src/frontend/register.jsx
+  - key: byline
+    path: src/frontend/byline.jsx
   - key: icons
     path: static/icons
 permissions:
