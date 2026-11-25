@@ -228,6 +228,77 @@ const ActivityTab = () => {
   );
 };
 
+const DemoTab = ({ reload }) => {
+  const [state, setState] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [projectKey, setProjectKey] = useState('PAY');
+  useEffect(() => {
+    invoke('demoState').then((r) => setState(r.state));
+  }, []);
+  const run = async () => {
+    setBusy(true);
+    const r = await invoke('setupDemo', { projectKey });
+    setBusy(false);
+    setRes(r);
+    setState(r.state);
+    reload();
+  };
+  const reset = async () => {
+    setBusy(true);
+    await invoke('resetDemo');
+    setBusy(false);
+    reload();
+  };
+  const items = Object.entries(state?.workItems || {});
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.200">
+        <Text>
+          Creates a Confluence space with the pages behind each decision plus a meeting page to capture decisions from, and a
+          Jira space with work items that conflict, comply or are unrelated. Safe to run again.
+        </Text>
+        <Stack space="space.050">
+          <Label labelFor="projectKey">Jira space key (created if missing)</Label>
+          <Textfield id="projectKey" value={projectKey} onChange={(e) => setProjectKey(e.target.value.toUpperCase())} />
+        </Stack>
+        <Inline space="space.100">
+          <Button appearance="primary" isDisabled={busy} onClick={run}>
+            {busy ? 'Setting up…' : 'Set up demo workspace'}
+          </Button>
+          <Button appearance="subtle" isDisabled={busy} onClick={reset}>
+            Reset decisions to the demo set
+          </Button>
+        </Inline>
+        {res && res.problems.length ? (
+          <SectionMessage appearance="warning" title="Some steps did not complete">
+            {res.problems.map((p, i) => (
+              <Text key={i}>{p}</Text>
+            ))}
+          </SectionMessage>
+        ) : null}
+        {res && !res.problems.length ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`${res.log.length} steps done.`}</Text></SectionMessage> : null}
+        {items.length ? (
+          <Stack space="space.050">
+            <Heading size="small">Demo work items</Heading>
+            {items.map(([ref, w]) => (
+              <Text key={ref}>{`${w.key} · expected: ${w.expect}`}</Text>
+            ))}
+          </Stack>
+        ) : null}
+        {state?.pages ? (
+          <Stack space="space.050">
+            <Heading size="small">Demo pages</Heading>
+            {Object.entries(state.pages).map(([title, p]) => (
+              <Text key={title}>{`${title}${p.capture ? '  (try: ask the Rovo agent to capture its decisions)' : ''}`}</Text>
+            ))}
+          </Stack>
+        ) : null}
+      </Stack>
+    </Box>
+  );
+};
+
 const App = () => {
   const [decisions, setDecisions] = useState(null);
   const reload = () => invoke('listDecisions').then((r) => setDecisions(r.decisions));
@@ -247,6 +318,7 @@ const App = () => {
             <Tab>Try a check</Tab>
             <Tab>Record a decision</Tab>
             <Tab>Activity</Tab>
+            <Tab>Demo setup</Tab>
           </TabList>
           <TabPanel>
             <DecisionsTab decisions={decisions} reload={reload} />
@@ -259,6 +331,9 @@ const App = () => {
           </TabPanel>
           <TabPanel>
             <ActivityTab />
+          </TabPanel>
+          <TabPanel>
+            <DemoTab reload={reload} />
           </TabPanel>
         </Tabs>
       )}

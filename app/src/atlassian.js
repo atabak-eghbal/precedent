@@ -1,5 +1,8 @@
-// Reads from Jira and Confluence as the calling user (results respect their permissions).
+// Jira and Confluence calls. Interactive calls run as the user (their permissions apply); background triggers run
+// as the app.
 import api, { route } from '@forge/api';
+
+export const as = (mode) => (mode === 'app' ? api.asApp() : api.asUser());
 
 export function adfToText(node) {
   if (!node) return '';
@@ -27,9 +30,8 @@ export function htmlToText(html) {
     .trim();
 }
 
-export async function getWorkItem(issueKey) {
-  const res = await api
-    .asUser()
+export async function getWorkItem(issueKey, mode = 'user') {
+  const res = await as(mode)
     .requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,project,labels,components,status,assignee,reporter`);
   if (!res.ok) return { ok: false, status: res.status, error: `Could not read ${issueKey} (HTTP ${res.status})` };
   const issue = await res.json();

@@ -129,6 +129,14 @@ export async function setStatus(id, status, actor) {
   return { ok: true, decision: updated };
 }
 
+export async function saveDecisionPatch(id, patch) {
+  const d = await getDecision(id);
+  if (!d) return null;
+  const updated = { ...d, ...patch, updatedAt: new Date().toISOString() };
+  await kvs.set(DEC_PREFIX + d.id, updated);
+  return updated;
+}
+
 export async function recordEvent(evt) {
   const at = new Date().toISOString();
   const key = `${EVT_PREFIX}${at}:${Math.random().toString(36).slice(2, 8)}`;

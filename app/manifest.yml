@@ -204,7 +204,20 @@ modules:
         - search-decisions
         - get-decision
         - record-decision
+  trigger:
+    - key: work-item-checker
+      function: onIssueEvent
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+  webtrigger:
+    - key: dev-trigger
+      function: devTrigger
   function:
+    - key: onIssueEvent
+      handler: index.onIssueEvent
+    - key: devTrigger
+      handler: index.devTrigger
     - key: resolver
       handler: index.handler
     - key: checkPlan
@@ -231,7 +244,11 @@ permissions:
     - storage:app
     - read:jira-work
     - write:jira-work
+    - manage:jira-configuration
     - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - write:confluence-space
     - read:graph:user:atlassian
     - read:graph:issue:jira
     - read:graph:page:confluence

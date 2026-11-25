@@ -1,0 +1,155 @@
+// One-click demo workspace: a Confluence space with the decision source pages, a meeting page to capture from, and a
+// Jira space with work items. Idempotent: re-running skips what exists.
+import { route } from '@forge/api';
+import { kvs } from '@forge/kvs';
+import { as } from './atlassian.js';
+import { listDecisions, saveDecisionPatch, recordEvent } from './store.js';
+import { sourcePages, CAPTURE_PAGE, DEMO_WORK_ITEMS, DEMO_PROJECT, DEMO_SPACE } from './domain/demo-content.js';
+
+const DEMO_KEY = 'meta:demo';
+
+async function json(res) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return { raw: text.slice(0, 300) };
+  }
+}
+
+function errText(body) {
+  return body?.errorMessages?.join('; ') || (body?.errors && JSON.stringify(body.errors)) || body?.message || body?.raw || '';
+}
+
+async function ensureSpace(api, log) {
+  let res = await api.requestConfluence(route`/wiki/api/v2/spaces?keys=${DEMO_SPACE.key}`);
+  let body = await json(res);
+  if (res.ok && body.results?.length) {
+    log.push(`Confluence space ${DEMO_SPACE.key} exists`);
+    return body.results[0];
+  }
+  res = await api.requestConfluence(route`/wiki/rest/api/space`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ key: DEMO_SPACE.key, name: DEMO_SPACE.name, description: { plain: { value: 'Demo space created by Decision Guardrails.', representation: 'plain' } } }),
+  });
+  body = await json(res);
+  if (!res.ok) throw new Error(`Could not create Confluence space (HTTP ${res.status}) ${errText(body)}`);
+  log.push(`Created Confluence space ${DEMO_SPACE.key}`);
+  res = await api.requestConfluence(route`/wiki/api/v2/spaces?keys=${DEMO_SPACE.key}`);
+  body = await json(res);
+  return body.results?.[0] || { id: String(body.id), key: DEMO_SPACE.key };
+}
+
+async function ensurePage(api, spaceId, page, log) {
+  let res = await api.requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${page.title}&limit=1`);
+  let body = await json(res);
+  if (res.ok && body.results?.length) return { ...body.results[0], existed: true };
+  res = await api.requestConfluence(route`/wiki/api/v2/pages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ spaceId, status: 'current', title: page.title, body: { representation: 'storage', value: page.body } }),
+  });
+  body = await json(res);
+  if (!res.ok) throw new Error(`Could not create page "${page.title}" (HTTP ${res.status}) ${errText(body)}`);
+  log.push(`Created page "${page.title}"`);
+  return body;
+}
+
+const pageUrl = (p) => (p?._links?.base && p?._links?.webui ? p._links.base + p._links.webui : p?._links?.webui ? `/wiki${p._links.webui}` : null);
+
+async function ensureProject(api, projectKey, leadAccountId, log) {
+  let res = await api.requestJira(route`/rest/api/3/project/${projectKey}`);
+  if (res.ok) {
+    log.push(`Jira space ${projectKey} exists`);
+    return json(res);
+  }
+  if (!leadAccountId) throw new Error(`Jira space ${projectKey} does not exist and no user is available to lead a new one.`);
+  res = await api.requestJira(route`/rest/api/3/project`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      key: projectKey,
+      name: DEMO_PROJECT.name,
+      projectTypeKey: 'software',
+      projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-simplified-kanban-classic',
+      leadAccountId,
+      assigneeType: 'UNASSIGNED',
+    }),
+  });
+  const body = await json(res);
+  if (!res.ok) throw new Error(`Could not create Jira space ${projectKey} (HTTP ${res.status}) ${errText(body)}`);
+  log.push(`Created Jira space ${projectKey}`);
+  return body;
+}
+
+async function taskTypeId(api, projectKey) {
+  const res = await api.requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`);
+  const body = await json(res);
+  const types = body.issueTypes || body.values || [];
+  const pick = types.find((t) => t.name === 'Task') || types.find((t) => !t.subtask && t.name !== 'Epic') || types[0];
+  if (!pick) throw new Error(`No usable work type in ${projectKey} (HTTP ${res.status}) ${errText(body)}`);
+  return pick.id;
+}
+
+export async function getDemoState() {
+  return (await kvs.get(DEMO_KEY)) || null;
+}
+
+/**
+ * @param {{mode: 'user'|'app', projectKey?: string, accountId?: string, skipConfluence?: boolean, skipJira?: boolean}} opts
+ */
+export async function setupDemo(opts = {}) {
+  const api = as(opts.mode || 'user');
+  const projectKey = (opts.projectKey || DEMO_PROJECT.key).toUpperCase();
+  const state = (await getDemoState()) || { pages: {}, workItems: {} };
+  const log = [];
+  const problems = [];
+
+  if (!opts.skipConfluence) {
+    try {
+      const space = await ensureSpace(api, log);
+      state.space = { id: space.id, key: space.key || DEMO_SPACE.key };
+      const decisions = await listDecisions();
+      for (const p of sourcePages()) {
+        const page = await ensurePage(api, space.id, p, log);
+        state.pages[p.title] = { id: page.id, url: pageUrl(page) };
+        for (const id of p.decisionIds) {
+          const d = decisions.find((x) => x.id === id);
+          if (d && d.source?.id !== page.id) await saveDecisionPatch(id, { source: { ...d.source, id: page.id, url: pageUrl(page) } });
+        }
+      }
+      const cap = await ensurePage(api, space.id, CAPTURE_PAGE, log);
+      state.pages[CAPTURE_PAGE.title] = { id: cap.id, url: pageUrl(cap), capture: true };
+    } catch (e) {
+      problems.push(String(e.message || e));
+    }
+  }
+
+  if (!opts.skipJira) {
+    try {
+      await ensureProject(api, projectKey, opts.accountId, log);
+      state.projectKey = projectKey;
+      const typeId = await taskTypeId(api, projectKey);
+      for (const w of DEMO_WORK_ITEMS) {
+        if (state.workItems[w.ref]?.projectKey === projectKey) continue;
+        const res = await api.requestJira(route`/rest/api/3/issue`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ fields: { project: { key: projectKey }, issuetype: { id: typeId }, summary: w.summary, description: w.adf } }),
+        });
+        const body = await json(res);
+        if (!res.ok) throw new Error(`Could not create work item "${w.summary}" (HTTP ${res.status}) ${errText(body)}`);
+        state.workItems[w.ref] = { key: body.key, projectKey, expect: w.expect };
+        log.push(`Created ${body.key} ${w.summary}`);
+      }
+    } catch (e) {
+      problems.push(String(e.message || e));
+    }
+  }
+
+  state.updatedAt = new Date().toISOString();
+  await kvs.set(DEMO_KEY, state);
+  await recordEvent({ type: 'demo-setup', ok: problems.length === 0, actor: opts.accountId || null });
+  return { ok: problems.length === 0, log, problems, state };
+}

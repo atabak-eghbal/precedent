@@ -2,6 +2,8 @@ import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
 import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo } from '../store.js';
 import { getWorkItem, addComment } from '../atlassian.js';
+import { setupDemo, getDemoState } from '../demo.js';
+import { checkAndLabel } from '../triggers.js';
 
 const resolver = new Resolver();
 const actor = (req) => ({ accountId: req.context.accountId });
@@ -68,5 +70,19 @@ resolver.define('setStatus', async (req) => setStatus(req.payload?.id, req.paylo
 resolver.define('activity', async () => ({ events: (await listEvents()).slice(0, 100) }));
 
 resolver.define('resetDemo', async () => resetDemo());
+
+resolver.define('demoState', async () => ({ state: await getDemoState() }));
+
+resolver.define('setupDemo', async (req) => {
+  const r = await setupDemo({ mode: 'user', projectKey: req.payload?.projectKey, accountId: req.context.accountId });
+  for (const w of Object.values(r.state.workItems || {})) {
+    try {
+      await checkAndLabel(w.key);
+    } catch (e) {
+      r.problems.push(`Check of ${w.key} failed: ${e.message || e}`);
+    }
+  }
+  return r;
+});
 
 export const handler = resolver.getDefinitions();
