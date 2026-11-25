@@ -1,16 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Text } from '@forge/react';
+import ForgeReconciler, { Text, Heading, Lozenge, Code } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
 const App = () => {
-  const [data, setData] = useState(null);
+  const [greeting, setGreeting] = useState(null);
+  const [probe, setProbe] = useState(null);
+
   useEffect(() => {
-    invoke('getText', { example: 'my-invoke-variable' }).then(setData);
+    invoke('getText').then(setGreeting);
+    invoke('probeGraph')
+      .then(setProbe)
+      .catch((e) => setProbe({ ok: false, reason: String(e) }));
   }, []);
+
   return (
     <>
-      <Text>Hello world!</Text>
-      <Text>{data ? data : 'Loading...'}</Text>
+      <Text>{greeting ?? 'Loading...'}</Text>
+      <Heading size="small">Teamwork Graph probe</Heading>
+      {probe === null ? (
+        <Text>Reading Teamwork Graph...</Text>
+      ) : (
+        <>
+          <Lozenge appearance={probe.ok ? 'success' : 'removed'}>{probe.ok ? 'reachable' : 'problem'}</Lozenge>
+          <Code>{JSON.stringify(probe, null, 2)}</Code>
+        </>
+      )}
     </>
   );
 };
