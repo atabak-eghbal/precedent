@@ -4,7 +4,7 @@ import { tokenize, contentTokens, findPhrase, isNegated, excerpt, phraseTokens }
 const RELATED_THRESHOLD = 0.18;
 
 function decisionText(d) {
-  return [d.title, d.statement, d.subject, (d.triggers || []).join(' ')].filter(Boolean).join(' ');
+  return [d.title, d.statement, d.subject, (d.triggers || []).join(' ').replace(/[|+]/g, ' ')].filter(Boolean).join(' ');
 }
 
 function termVector(tokens) {
@@ -43,6 +43,52 @@ function cosine(a, b, idf) {
 function globToRegex(glob) {
   const esc = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*');
   return new RegExp('^' + esc + '$');
+}
+
+// Trigger syntax: "a|b" = any alternative; "a|b + c|d" = one term from each group within PAIR_WINDOW content tokens
+// (e.g. "localStorage|IndexedDB + token|cart|address"). Plain phrases still work.
+const PAIR_WINDOW = 10;
+
+export function parseTrigger(trigger) {
+  return String(trigger)
+    .split(/\s\+\s/)
+    .map((g) => g.split('|').map((t) => t.trim()).filter(Boolean))
+    .filter((g) => g.length);
+}
+
+function groupHits(content, group) {
+  const hits = [];
+  for (const phrase of group) hits.push(...findPhrase(content, phrase));
+  return hits;
+}
+
+export function findTrigger(content, trigger) {
+  const groups = parseTrigger(trigger);
+  if (groups.length === 0) return [];
+  const first = groupHits(content, groups[0]).map((h) => ({ ...h, parts: [[h.from, h.to]] }));
+  if (groups.length === 1) return first;
+  const rest = groups.slice(1).map((g) => groupHits(content, g));
+  const out = [];
+  for (const h of first) {
+    let from = h.from;
+    let to = h.to;
+    let ok = true;
+    const parts = [[h.from, h.to]];
+    for (const hits of rest) {
+      const near = hits
+        .filter((x) => Math.abs(x.from - h.from) <= PAIR_WINDOW && (x.from > h.to || x.to < h.from))
+        .sort((a, b) => Math.abs(a.from - h.from) - Math.abs(b.from - h.from))[0];
+      if (!near) {
+        ok = false;
+        break;
+      }
+      from = Math.min(from, near.from);
+      to = Math.max(to, near.to);
+      parts.push([near.from, near.to]);
+    }
+    if (ok) out.push({ from, to, parts });
+  }
+  return out;
 }
 
 export function inScope(decision, ctx = {}) {
@@ -100,7 +146,7 @@ export function checkText(text, decisions, ctx = {}) {
     const evidence = [];
     const softEvidence = [];
     for (const trig of d.triggers || []) {
-      for (const hit of findPhrase(content, trig)) {
+      for (const hit of findTrigger(content, trig)) {
         const start = content[hit.from].start;
         const end = content[hit.to].end;
         const quote = excerpt(text, start, end);

@@ -168,7 +168,7 @@ const RecordTab = ({ decisions, reload }) => {
           <Label labelFor="ruleKind">Rule</Label>
           <Select inputId="ruleKind" options={RULES} value={RULES.find((o) => o.value === f.ruleKind)} onChange={(o) => setF({ ...f, ruleKind: o.value })} />
         </Stack>
-        {field('triggers', 'Violation triggers', 'Phrases that indicate new work breaks this decision, comma separated (e.g. localStorage, session storage)', true)}
+        {field('triggers', 'Violation triggers', 'Comma separated. a|b = any of; a|b + c|d = one of each close together. e.g. localStorage|IndexedDB + token|cart', true)}
         {field('exceptions', 'Compliance cues', 'Phrases that mean the work complies when near a trigger (e.g. server side, httpOnly cookie)')}
         {field('rationale', 'Why', 'The reason, so people can judge exceptions', true)}
         {field('ownerName', 'Owner', 'Who can supersede it')}

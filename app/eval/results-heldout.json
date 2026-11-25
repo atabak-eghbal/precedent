@@ -1,24 +1,24 @@
 {
   "summary": {
     "file": "eval/heldout.json",
-    "commit": "b6db8c4",
+    "commit": "0a5f4a3",
     "n": 30,
-    "tp": 15,
+    "tp": 16,
     "fp": 0,
-    "fn": 1,
+    "fn": 0,
     "tn": 14,
     "precision": 1,
     "precisionCI95": [
-      "0.80",
+      "0.81",
       "1.00"
     ],
-    "recall": 0.938,
+    "recall": 1,
     "recallCI95": [
-      "0.72",
-      "0.99"
+      "0.81",
+      "1.00"
     ],
-    "exactDecisionIds": "14/16",
-    "allCorrect": "28/30"
+    "exactDecisionIds": "16/16",
+    "allCorrect": "30/30"
   },
   "rows": [
     {
@@ -215,7 +215,7 @@
       "expect": "no-conflict",
       "ids": [],
       "got": [],
-      "verdict": "related"
+      "verdict": "clear"
     },
     {
       "ok": true,
@@ -278,7 +278,7 @@
       "verdict": "related"
     },
     {
-      "ok": false,
+      "ok": true,
       "text": "Save the cart client side and also log the customer email for debugging",
       "expect": "conflict",
       "ids": [
@@ -286,19 +286,22 @@
         "DEC-5"
       ],
       "got": [
+        "DEC-3",
         "DEC-5"
       ],
       "verdict": "conflict"
     },
     {
-      "ok": false,
+      "ok": true,
       "text": "Store session data in the browser so we can skip the session service",
       "expect": "conflict",
       "ids": [
         "DEC-3"
       ],
-      "got": [],
-      "verdict": "related"
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
     },
     {
       "ok": true,

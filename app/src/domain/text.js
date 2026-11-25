@@ -21,6 +21,7 @@ export function stem(word) {
   else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
   else if (w.length > 4 && w.endsWith('es') && /(ss|x|ch|sh)es$/.test(w)) w = w.slice(0, -2);
   else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+  if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1); // rename / renamed / renaming -> renam
   return w;
 }
 
@@ -89,11 +90,16 @@ export function findPhrase(content, phrase, slack = 1) {
   return hits;
 }
 
+// A negator shortly before the match, or inside a paired match ("keep carts on the server and drop the localStorage
+// fallback"), means the text moves away from the thing.
 export function isNegated(allTokens, contentList, hit, window = 6) {
-  const startTok = contentList[hit.from];
-  const idx = allTokens.indexOf(startTok);
-  for (let i = Math.max(0, idx - window); i < idx; i++) {
-    if (NEGATORS.has(allTokens[i].lower)) return allTokens[i].raw;
+  const idx = allTokens.indexOf(contentList[hit.from]);
+  const end = allTokens.indexOf(contentList[hit.to]);
+  // Words that are part of the matched terms themselves ("drop" in "drop ... v1", "No" in "NoSQL") are not negators.
+  const own = new Set();
+  for (const [a, b] of hit.parts || [[hit.from, hit.to]]) for (let k = a; k <= b; k++) own.add(allTokens.indexOf(contentList[k]));
+  for (let i = Math.max(0, idx - window); i < end; i++) {
+    if (!own.has(i) && NEGATORS.has(allTokens[i].lower)) return allTokens[i].raw;
   }
   return null;
 }

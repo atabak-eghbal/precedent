@@ -11,7 +11,7 @@ const CASES = [
   ['Persist the JWT in local storage so users stay logged in', 'conflict', ['DEC-3']],
   ['Move session storage to server side', 'related', []],
   ['Remove localStorage usage from the checkout page', 'related', []],
-  ['Add retry logic to payment webhook', 'related', []],
+  ['Add retry logic to payment webhook', 'conflict', ['DEC-6']], // require-rule: retries on payments must state idempotency
   ['Retry the charge up to 3 times when the processor times out', 'conflict', ['DEC-6']],
   ['Retry the charge with an idempotency key when the processor times out', 'related', []],
   ['Store refund audit events in a new MongoDB collection', 'conflict', ['DEC-1']],
@@ -45,7 +45,7 @@ test('evidence quotes the original text', () => {
   const text = 'We will keep the cart in localStorage for guests.';
   const r = checkText(text, SEED_DECISIONS);
   const ev = r.conflicts[0].evidence[0];
-  assert.equal(ev.quote.match, 'localStorage');
+  assert.ok(ev.quote.match.includes('localStorage'));
   assert.ok(text.includes(ev.quote.before.trim()));
 });
 
@@ -83,4 +83,14 @@ test('negation a few words before the trigger counts as compliance', () => {
 test('the same words matched by two spellings of a trigger are quoted once', () => {
   const r = checkText('Save the cart to localStorage on every change', SEED_DECISIONS);
   assert.equal(r.conflicts[0].evidence.length, 1);
+});
+
+test('paired rule: a term from each group, close together; one word cannot fill both groups', () => {
+  assert.equal(checkText('Store the theme preference in localStorage', SEED_DECISIONS).conflicts.length, 0);
+  assert.equal(checkText('Store the session token in sessionStorage', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-3');
+  assert.equal(checkText('Use sessionStorage for the selected tab', SEED_DECISIONS).conflicts.length, 0);
+});
+
+test('a negator inside a paired match counts as compliance', () => {
+  assert.equal(checkText('Keep guest carts on the server and drop the old localStorage fallback', SEED_DECISIONS).conflicts.length, 0);
 });

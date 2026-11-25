@@ -1,0 +1,401 @@
+{
+  "summary": {
+    "file": "eval/heldout-2.json",
+    "commit": "0a5f4a3",
+    "n": 37,
+    "tp": 19,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18,
+    "precision": 1,
+    "precisionCI95": [
+      "0.83",
+      "1.00"
+    ],
+    "recall": 1,
+    "recallCI95": [
+      "0.83",
+      "1.00"
+    ],
+    "exactDecisionIds": "19/19",
+    "allCorrect": "37/37"
+  },
+  "rows": [
+    {
+      "ok": true,
+      "text": "For the new loyalty-points feature, spin up a MongoDB collection to store each customer's points ledger since the schema keeps changing.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Store the fraud-review notes in DynamoDB; ops wants fast lookups by case id and we don't want to touch the main DB.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Plan: add a Redis-backed durable store (AOF on) for subscription entitlements so they survive restarts, and read them directly from the billing service.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "The refunds service needs to issue partial refunds faster, so import the Stripe Node SDK into refunds-svc and call the refund endpoint directly.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-2"
+      ],
+      "got": [
+        "DEC-2"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Implement Adyen 3DS challenge handling inside the checkout-api service with the Adyen library, skipping the extra hop.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-2"
+      ],
+      "got": [
+        "DEC-2"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "To keep the cart across page reloads, serialize the cart items to localStorage and rehydrate them on load.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Cache the user's JWT access token in sessionStorage so the SPA can attach it to API calls without a cookie round trip.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Offline mode: persist the customer's saved shipping profile (name, phone, address) in IndexedDB so the form prefills when there's no network.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Rename `amount_cents` to `total_minor_units` in the GET /v1/payments response to match the new naming guide; we'll update the docs.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-4"
+      ],
+      "got": [
+        "DEC-4"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Cleanup: delete the deprecated /v1/customers/search endpoint, nobody should be using it anymore.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-4"
+      ],
+      "got": [
+        "DEC-4"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Add debug logging in the signup handler: logger.info(f\"new signup {user.email} from {request.ip}\") so support can trace issues.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-5"
+      ],
+      "got": [
+        "DEC-5"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Send a 'checkout_completed' analytics event including the buyer's full name and billing address so marketing can segment.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-5"
+      ],
+      "got": [
+        "DEC-5"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "On gateway timeout, wrap the charge call in a retry loop (3 attempts, backoff) and resubmit the same charge request.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-6"
+      ],
+      "got": [
+        "DEC-6"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Our webhook sender should just re-POST failed deliveries every minute until it gets a 200, no need for dedupe tokens.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-6"
+      ],
+      "got": [
+        "DEC-6"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Mobile app screen for order tracking: setInterval every 5s hitting the order endpoint until status becomes 'shipped'.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-8"
+      ],
+      "got": [
+        "DEC-8"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Build the new merchant dashboard widgets in Vue 3 since the contractor already knows it well.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-9"
+      ],
+      "got": [
+        "DEC-9"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Spike: write the returns-portal page with Svelte, it's lighter than React and we can ship it standalone.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-9"
+      ],
+      "got": [
+        "DEC-9"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Persist the user's session token and their cart in localStorage, and write the cart to a new CouchDB instance for analytics replays.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1",
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-1",
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Add a poll of the order status every 10s in the checkout page, and if the charge call fails just retry it automatically until it goes through.",
+      "expect": "conflict",
+      "ids": [
+        "DEC-6",
+        "DEC-8"
+      ],
+      "got": [
+        "DEC-6",
+        "DEC-8"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Remove the cart blob we were keeping in localStorage and switch the page to the server-side cart API.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Log the customer_id and a masked card (last4 only) when a charge is declined, so on-call can correlate without PII.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Add retry with exponential backoff to the payout call, passing the same Idempotency-Key header on every attempt so replays are safe.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Introduce /v2/payments with the renamed fields; /v1 stays untouched and keeps working for the six-month overlap.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Move the new reconciliation tables into the shared Postgres cluster, and put a Redis cache in front of the hot lookups.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Replace the old status polling in the order page with a subscription to order.updated webhook events via our notification relay.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Build the subscription management screen in React using the shared design system components (Button, Table, Modal).",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "The recurring-billing job needs to charge cards; route it through the payments-gateway API rather than calling the processor directly.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Scrub emails out of the existing logs: redact them to j***@example.com before they hit the log pipeline.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Store the user's theme preference (dark/light) in localStorage.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Upgrade the CI runners to Node 22 and bump the lockfile.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Write a runbook for the on-call rotation covering Kafka consumer lag alerts.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Fix the typo on the pricing page: 'recieve' should be 'receive'.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Add a unit test suite for the currency rounding helper, including banker's rounding edge cases.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Investigate why the nightly Terraform plan is taking 40 minutes; probably too many data sources.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Update the onboarding doc for new hires with the new VPN setup steps and laptop checklist.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Reduce Docker image size for the search-indexer by switching to a multi-stage build.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Schedule a quarterly review of cloud spend with finance and tag untagged resources.",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    }
+  ]
+}

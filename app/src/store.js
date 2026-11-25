@@ -67,7 +67,7 @@ export function validateDecisionInput(input) {
   if (statement.length < 10) errors.push('statement is required (at least 10 characters)');
   if (!['forbid', 'require', 'prefer'].includes(ruleKind)) errors.push('ruleKind must be forbid, require or prefer');
   if (triggers.length === 0) errors.push('at least one trigger phrase is required (a phrase that would indicate a violation)');
-  if (triggers.some((t) => t.length < 3)) errors.push('trigger phrases must be at least 3 characters');
+  if (triggers.some((t) => t.split(/[|+]/).some((x) => x.trim().length < 2))) errors.push('every trigger term must be at least 2 characters');
   return {
     errors,
     value: {
@@ -160,4 +160,18 @@ export async function resetDemo() {
   await kvs.delete(SEQ_KEY);
   await ensureSeeded();
   return { ok: true, removed: keys.length };
+}
+
+// Migration: refresh triggers and compliance cues of seeded demo decisions from the current seed definitions,
+// keeping status, source links and history.
+export async function refreshSeedRules() {
+  const updated = [];
+  for (const s of SEED_DECISIONS) {
+    const d = await kvs.get(DEC_PREFIX + s.id);
+    if (!d || !d.demo) continue;
+    if (JSON.stringify(d.triggers) === JSON.stringify(s.triggers) && JSON.stringify(d.exceptions) === JSON.stringify(s.exceptions)) continue;
+    await kvs.set(DEC_PREFIX + s.id, { ...d, triggers: s.triggers, exceptions: s.exceptions, updatedAt: new Date().toISOString() });
+    updated.push(s.id);
+  }
+  return { updated };
 }

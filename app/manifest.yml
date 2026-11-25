@@ -40,10 +40,12 @@ modules:
         Capturing decisions from a Confluence page:
         - Call "Read Confluence page" (the open page if none is named). Extract only explicit decisions (things
           agreed, chosen, ruled out, or mandated), not open questions or ideas.
-        - For each, propose: title; statement; ruleKind (forbid, require or prefer); 3-8 violation triggers, which
-          are short phrases that would appear in a ticket or plan that breaks the decision (include common
-          spellings, e.g. "localStorage" and "local storage"); compliance cues (exceptions) that mean the work
-          complies when they appear near a trigger; rationale; owner if named.
+        - For each, propose: title; statement; ruleKind (forbid, require or prefer); 2-5 violation triggers;
+          compliance cues (exceptions) that mean the work complies when they appear near a trigger; rationale;
+          owner if named. Trigger syntax: "a|b" means any of the alternatives; "a|b + c|d" means one term from
+          each group close together. Use pairs when a violation is a combination, e.g.
+          "log|logger|analytics + email|address|card number" or "retry|resubmit + charge|payment|webhook".
+          Include common spellings and synonyms (e.g. "localStorage|local storage|sessionStorage").
         - Show the proposals as a numbered list and ask which to record. Only after the user confirms, call
           "Record decision" once per confirmed decision, with the page title as sourceTitle and the page id as
           sourceId. Then list the new ids.
@@ -184,7 +186,7 @@ modules:
           title: Violation triggers
           type: string
           required: true
-          description: Comma-separated short phrases that would appear in work that breaks the decision.
+          description: Comma-separated triggers. "a|b" = any alternative; "a|b + c|d" = one term from each group close together.
         exceptions:
           title: Compliance cues
           type: string
