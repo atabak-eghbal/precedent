@@ -220,11 +220,38 @@ export async function updateFlags(workItem, openIds, allIds) {
   return changed;
 }
 
-export async function recordAck(workItem, decisionId, reason, actor) {
-  const ack = { workItem, decisionId, reason, actor, at: new Date().toISOString() };
+// kind 'proceed': the conflict is real but the team proceeds (logged reason). kind 'false-positive': the rule fired
+// on work that does not go against the decision; counted in the decision's false-alarm rate.
+export async function recordAck(workItem, decisionId, reason, actor, kind = 'proceed') {
+  const ack = { workItem, decisionId, reason, actor, kind, at: new Date().toISOString() };
   await kvs.set(`${ACK_PREFIX}${workItem}:${decisionId}`, ack);
-  await recordEvent({ type: 'acknowledged', decisionId, workItem, reason, actor });
+  await recordEvent({ type: kind === 'false-positive' ? 'false-positive' : 'acknowledged', decisionId, workItem, reason, actor });
   return ack;
+}
+
+// Per-decision numbers for the Register: how often each rule fires and how often it is wrong.
+export async function decisionStats() {
+  const events = await listByPrefix(EVT_PREFIX);
+  const stats = {};
+  const bump = (id, k) => {
+    stats[id] = stats[id] || { flagged: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 };
+    stats[id][k]++;
+  };
+  for (const e of events) {
+    if (e.type === 'check') for (const id of e.conflicts || []) bump(id, 'flagged');
+    else if (e.type === 'acknowledged') bump(e.decisionId, 'proceeded');
+    else if (e.type === 'false-positive') bump(e.decisionId, 'falsePositives');
+    else if (e.type === 'asked-owner') bump(e.decisionId, 'askedOwner');
+  }
+  for (const k of await keysByPrefix(FLAG_PREFIX)) {
+    const id = k.slice(FLAG_PREFIX.length);
+    const n = ((await kvs.get(k)) || []).length;
+    if (n) {
+      bump(id, 'open');
+      stats[id].open = n;
+    }
+  }
+  return stats;
 }
 
 export async function listAcks(workItem) {

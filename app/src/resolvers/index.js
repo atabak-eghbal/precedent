@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
-import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks } from '../store.js';
+import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
@@ -39,13 +39,14 @@ define('checkText', async (req) => {
 
 define('acknowledge', async (req) => {
   const { decisionId, reason } = req.payload || {};
+  const kind = req.payload?.kind === 'false-positive' ? 'false-positive' : 'proceed';
   const key = issueKeyOf(req);
-  const why = String(reason || '').trim();
+  const why = String(reason || '').trim() || (kind === 'false-positive' ? 'Not a conflict' : '');
   if (why.length < 5) return { ok: false, error: 'Give a short reason (at least 5 characters).' };
   if (!key) return { ok: false, error: 'Open a work item first.' };
   if (!(await getDecision(decisionId))) return { ok: false, error: 'Decision not found.' };
   if (!(await getWorkItem(key)).ok) return { ok: false, error: 'You cannot view this work item.' };
-  await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId);
+  await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId, kind);
   await checkAndLabel(key).catch(() => {}); // swap the conflict label for "acknowledged" now, not on the next edit
   return { ok: true };
 });
@@ -67,7 +68,7 @@ define('askOwner', async (req) => {
   return res.ok ? { ok: true } : { ok: false, error: `Could not add the comment (HTTP ${res.status}).` };
 });
 
-define('listDecisions', async () => ({ decisions: await listDecisions() }));
+define('listDecisions', async () => ({ decisions: await listDecisions(), stats: await decisionStats() }));
 
 define('getDecisionDetail', async (req) => {
   const d = await getDecision(req.payload?.id);

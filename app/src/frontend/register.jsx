@@ -35,7 +35,7 @@ const quoteStyle = xcss({ backgroundColor: 'color.background.neutral', padding: 
 const statusLozenge = (s) => <Lozenge appearance={s === 'active' ? 'success' : s === 'superseded' ? 'moved' : 'removed'}>{s}</Lozenge>;
 const ruleLozenge = (k) => <Lozenge appearance={k === 'forbid' ? 'removed' : k === 'require' ? 'inprogress' : 'default'}>{k}</Lozenge>;
 
-const DecisionsTab = ({ decisions, reload }) => {
+const DecisionsTab = ({ decisions, stats = {}, reload }) => {
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
   const toggle = async (d) => {
@@ -45,8 +45,16 @@ const DecisionsTab = ({ decisions, reload }) => {
     setMsg(r.ok ? null : (r.errors || [r.error]).join('; '));
     reload();
   };
-  const widths = [7, 47, 9, 12, 12, 8, 9];
-  const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', ''].map((c, i) => ({ key: String(i), content: c, width: widths[i] })) };
+  const widths = [7, 41, 8, 11, 10, 8, 8, 7];
+  const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', 'Caught', ''].map((c, i) => ({ key: String(i), content: c, width: widths[i] })) };
+  // "Caught": conflicts flagged by this rule; the false-alarm rate comes from "Not a conflict" reports.
+  const caught = (d) => {
+    const s = stats[d.id];
+    if (!s || !(s.flagged || s.falsePositives)) return '—';
+    const fp = s.falsePositives || 0;
+    const rate = Math.round((100 * fp) / Math.max(1, s.flagged));
+    return `${s.flagged}${fp ? ` · ${rate}% false` : ''}`;
+  };
   const rows = decisions.map((d) => ({
     key: d.id,
     cells: [
@@ -69,6 +77,7 @@ const DecisionsTab = ({ decisions, reload }) => {
       { key: 'owner', content: d.owner?.displayName || '—' },
       { key: 'decided', content: d.decidedAt ? shortDate(d.decidedAt) : '—' },
       { key: 'status', content: statusLozenge(d.status) },
+      { key: 'caught', content: caught(d) },
       {
         key: 'act',
         content:
@@ -81,10 +90,17 @@ const DecisionsTab = ({ decisions, reload }) => {
     ],
   }));
   const active = decisions.filter((d) => d.status === 'active').length;
+  const totals = Object.values(stats).reduce((a, s) => ({ flagged: a.flagged + (s.flagged || 0), fp: a.fp + (s.falsePositives || 0), open: a.open + (s.open || 0) }), { flagged: 0, fp: 0, open: 0 });
   return (
     <Box xcss={pad}>
       <Stack space="space.200">
         <Text>{`${active} active decisions guard new work in Jira, Rovo and connected coding agents.`}</Text>
+        {totals.flagged ? (
+          <Text>
+            <Strong>{`${totals.flagged} conflicts caught`}</Strong>
+            {` · ${totals.open} work items open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% reported as false alarms` : 'no false alarms reported'}`}
+          </Text>
+        ) : null}
         {msg ? <SectionMessage appearance="warning"><Text>{msg}</Text></SectionMessage> : null}
         <DynamicTable head={head} rows={rows} rowsPerPage={20} />
       </Stack>
@@ -251,6 +267,11 @@ const ActivityTab = () => {
         {`Check (${e.source}) `}
         {e.workItem ? itemLink(e.workItem) : null}
         {`: ${e.verdict}${e.conflicts?.length ? ' — ' + e.conflicts.join(', ') : ''}`}
+      </>
+    ) : e.type === 'false-positive' ? (
+      <>
+        {itemLink(e.workItem)}
+        {`: ${e.decisionId} reported as not a conflict`}
       </>
     ) : e.type === 'acknowledged' ? (
       <>
@@ -474,7 +495,12 @@ const DemoTab = ({ reload }) => {
 
 const App = () => {
   const [decisions, setDecisions] = useState(null);
-  const reload = () => invoke('listDecisions').then((r) => setDecisions(r.decisions));
+  const [stats, setStats] = useState({});
+  const reload = () =>
+    invoke('listDecisions').then((r) => {
+      setDecisions(r.decisions);
+      setStats(r.stats || {});
+    });
   useEffect(() => {
     reload();
   }, []);
@@ -495,7 +521,7 @@ const App = () => {
             <Tab>Demo setup</Tab>
           </TabList>
           <TabPanel>
-            <DecisionsTab decisions={decisions} reload={reload} />
+            <DecisionsTab decisions={decisions} stats={stats} reload={reload} />
           </TabPanel>
           <TabPanel>
             <MyWorkTab />

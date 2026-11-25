@@ -23,7 +23,9 @@ export async function checkAndLabel(issueKey) {
 
   // Add/remove only our own labels, so labels added by people in the meantime are never overwritten.
   const wantConflict = open.length > 0;
-  const wantAck = !wantConflict && acknowledged.length > 0;
+  // A dismissed false alarm leaves no label; a real conflict the team proceeds with is labelled "acknowledged".
+  const ackKinds = await listAcks(item.key);
+  const wantAck = !wantConflict && acknowledged.some((id) => ackKinds[id]?.kind !== 'false-positive');
   const ops = [];
   if (wantConflict !== item.labels.includes(CONFLICT)) ops.push(wantConflict ? { add: CONFLICT } : { remove: CONFLICT });
   if (wantAck !== item.labels.includes(ACK)) ops.push(wantAck ? { add: ACK } : { remove: ACK });
@@ -135,12 +137,15 @@ export async function contextStatus(payload) {
     const item = await getWorkItem(key, 'app');
     if (!item.ok) return { status: { type: 'lozenge', value: { label: 'not checked', type: 'default' } } };
     const result = checkText(item.text, await listDecisions(), { project: item.project });
-    const acks = new Set(Object.keys(await listAcks(item.key)));
+    const ackMap = await listAcks(item.key);
+    const acks = new Set(Object.keys(ackMap));
     const open = result.conflicts.filter((c) => !acks.has(c.decision.id));
     const value = open.length
       ? { label: `conflict · ${open.map((c) => c.decision.id).join(', ')}`, type: 'removed' }
       : result.conflicts.length
-        ? { label: 'acknowledged', type: 'moved' }
+        ? result.conflicts.every((c) => acks.has(c.decision.id)) && Object.values(ackMap).every((a) => a.kind === 'false-positive')
+          ? { label: 'dismissed', type: 'default' }
+          : { label: 'proceeding', type: 'moved' }
         : result.verdict === 'related'
           ? { label: 'complies', type: 'success' }
           : { label: 'clear', type: 'success' };

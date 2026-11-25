@@ -35,9 +35,9 @@ const Conflict = ({ c, ack, onChanged }) => {
   const [msg, setMsg] = useState(null);
   const d = c.decision;
 
-  const acknowledge = async () => {
+  const acknowledge = async (kind = 'proceed') => {
     setBusy(true);
-    const r = await invoke('acknowledge', { decisionId: d.id, reason });
+    const r = await invoke('acknowledge', { decisionId: d.id, reason, kind });
     setBusy(false);
     if (r.ok) {
       setMode(null);
@@ -63,14 +63,14 @@ const Conflict = ({ c, ack, onChanged }) => {
         </Text>
         {ack ? (
           <Text>
-            Acknowledged: “{ack.reason}”
+            {ack.kind === 'false-positive' ? `Marked as not a conflict${ack.reason && ack.reason !== 'Not a conflict' ? `: “${ack.reason}”` : ''}` : `Proceeding anyway: “${ack.reason}”`}
           </Text>
         ) : null}
         {mode === 'ack' ? (
           <Stack space="space.100">
             <TextArea placeholder="Why is it OK to proceed anyway? (logged on the decision)" value={reason} onChange={(e) => setReason(e.target.value)} />
             <Inline space="space.100">
-              <Button appearance="primary" onClick={acknowledge} isDisabled={busy}>
+              <Button appearance="primary" onClick={() => acknowledge('proceed')} isDisabled={busy}>
                 Proceed with reason
               </Button>
               <Button appearance="subtle" onClick={() => setMode(null)}>
@@ -86,6 +86,9 @@ const Conflict = ({ c, ack, onChanged }) => {
               </Button>
               <Button appearance="subtle" onClick={() => setMode('ack')}>
                 Proceed anyway…
+              </Button>
+              <Button appearance="subtle" onClick={() => acknowledge('false-positive')} isDisabled={busy}>
+                Not a conflict
               </Button>
             </Inline>
           )
@@ -108,8 +111,9 @@ const App = () => {
 
   const { result, acknowledged } = data;
   const open = result.conflicts.filter((c) => !acknowledged[c.decision.id]);
+  const dismissed = result.conflicts.length > 0 && !open.length && result.conflicts.every((c) => acknowledged[c.decision.id]?.kind === 'false-positive');
   const lozenge =
-    result.verdict === 'conflict' ? (open.length ? <Lozenge appearance="removed">{`${open.length} conflict${open.length > 1 ? 's' : ''}`}</Lozenge> : <Lozenge appearance="moved">acknowledged</Lozenge>) : result.verdict === 'related' ? <Lozenge appearance="inprogress">related decisions</Lozenge> : <Lozenge appearance="success">clear</Lozenge>;
+    result.verdict === 'conflict' ? (open.length ? <Lozenge appearance="removed">{`${open.length} conflict${open.length > 1 ? 's' : ''}`}</Lozenge> : dismissed ? <Lozenge appearance="default">dismissed</Lozenge> : <Lozenge appearance="moved">proceeding anyway</Lozenge>) : result.verdict === 'related' ? <Lozenge appearance="inprogress">related decisions</Lozenge> : <Lozenge appearance="success">clear</Lozenge>;
 
   return (
     <Stack space="space.200">
@@ -117,7 +121,11 @@ const App = () => {
         {lozenge}
         <Text>
           {result.verdict === 'conflict'
-            ? 'This work goes against a recorded decision.'
+            ? open.length
+              ? 'This work goes against a recorded decision.'
+              : dismissed
+                ? 'Reported as not a conflict; counted in the rule\'s false-alarm rate.'
+                : 'The team is proceeding despite a recorded decision; the reason is logged.'
             : result.verdict === 'related'
               ? result.compliant.length
                 ? 'No conflicts. This work complies with the decisions below.'
