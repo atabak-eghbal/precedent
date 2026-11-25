@@ -32,10 +32,12 @@ const ruleLozenge = (k) => <Lozenge appearance={k === 'forbid' ? 'removed' : k =
 
 const DecisionsTab = ({ decisions, reload }) => {
   const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
   const toggle = async (d) => {
     setBusy(d.id);
-    await invoke('setStatus', { id: d.id, status: d.status === 'active' ? 'revoked' : 'active' });
+    const r = await invoke('setStatus', { id: d.id, status: d.status === 'active' ? 'revoked' : 'active' });
     setBusy(null);
+    setMsg(r.ok ? null : (r.errors || [r.error]).join('; '));
     reload();
   };
   const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', ''].map((c, i) => ({ key: String(i), content: c })) };
@@ -77,6 +79,7 @@ const DecisionsTab = ({ decisions, reload }) => {
     <Box xcss={pad}>
       <Stack space="space.200">
         <Text>{`${active} active decisions guard new work in Jira, Rovo and connected coding agents.`}</Text>
+        {msg ? <SectionMessage appearance="warning"><Text>{msg}</Text></SectionMessage> : null}
         <DynamicTable head={head} rows={rows} rowsPerPage={20} />
       </Stack>
     </Box>
@@ -281,28 +284,60 @@ const GraphStatus = () => {
   );
 };
 
+const GettingStarted = () => {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    invoke('demoState').then((r) => setS(r.state || {}));
+  }, []);
+  if (!s || s.status === 'done' || s.status === 'running') return null;
+  return (
+    <SectionMessage appearance="discovery" title="Getting started">
+      <Text>1. Open the Demo setup tab and create the demo workspace (one click, about a minute; site admins only).</Text>
+      <Text>2. Open PAY-1 in Jira to see a conflict with its evidence, owner and source.</Text>
+      <Text>3. In Rovo, pick the Decision Guardrails agent and ask what was decided about order status.</Text>
+    </SectionMessage>
+  );
+};
+
 const DemoTab = ({ reload }) => {
   const [state, setState] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
   const [projectKey, setProjectKey] = useState('PAY');
+  const refresh = () => invoke('demoState').then((r) => setState(r.state));
   useEffect(() => {
-    invoke('demoState').then((r) => setState(r.state));
+    refresh();
   }, []);
+  useEffect(() => {
+    if (state?.status !== 'running') return undefined;
+    const t = setTimeout(() => {
+      refresh();
+      reload();
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [state]);
   const run = async () => {
     setBusy(true);
-    const r = await invoke('setupDemo', { projectKey });
+    setRes(null);
+    let r;
+    for (let step = 0; step < 12; step++) {
+      r = await invoke('setupDemo', { projectKey });
+      refresh();
+      if (!r.ok || !r.more) break;
+    }
     setBusy(false);
-    setRes(r);
-    setState(r.state);
+    setRes(r && !r.ok ? r : null);
+    refresh();
     reload();
   };
   const reset = async () => {
     setBusy(true);
-    await invoke('resetDemo');
+    const r = await invoke('resetDemo');
     setBusy(false);
+    setRes(r.ok ? null : { problems: r.errors || [r.error] });
     reload();
   };
+  const running = busy && state?.status === 'running';
   const items = Object.entries(state?.workItems || {});
   return (
     <Box xcss={pad}>
@@ -317,21 +352,33 @@ const DemoTab = ({ reload }) => {
           <Textfield id="projectKey" value={projectKey} onChange={(e) => setProjectKey(e.target.value.toUpperCase())} />
         </Stack>
         <Inline space="space.100">
-          <Button appearance="primary" isDisabled={busy} onClick={run}>
-            {busy ? 'Setting up…' : 'Set up demo workspace'}
+          <Button appearance="primary" isDisabled={busy || running} onClick={run}>
+            {running ? 'Setting up…' : 'Set up demo workspace'}
           </Button>
           <Button appearance="subtle" isDisabled={busy} onClick={reset}>
             Reset decisions to the demo set
           </Button>
         </Inline>
-        {res && res.problems.length ? (
-          <SectionMessage appearance="warning" title="Some steps did not complete">
+        {res?.problems?.length ? (
+          <SectionMessage appearance="warning" title="Not done">
             {res.problems.map((p, i) => (
               <Text key={i}>{p}</Text>
             ))}
           </SectionMessage>
         ) : null}
-        {res && !res.problems.length ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`${res.log.length} steps done.`}</Text></SectionMessage> : null}
+        {running ? (
+          <SectionMessage appearance="information" title="Setting up the demo workspace (about a minute)">
+            <Text>{(state.progress || []).slice(-1)[0] || 'Queued'}</Text>
+          </SectionMessage>
+        ) : null}
+        {state?.status === 'done' ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`Open ${Object.values(state.workItems || {})[0]?.key || 'a demo work item'} to see the Decision Guardrails panel.`}</Text></SectionMessage> : null}
+        {state?.status === 'failed' ? (
+          <SectionMessage appearance="warning" title="Some steps did not complete">
+            {(state.problems || []).map((p, i) => (
+              <Text key={i}>{p}</Text>
+            ))}
+          </SectionMessage>
+        ) : null}
         {items.length ? (
           <Stack space="space.050">
             <Heading size="small">Demo work items</Heading>
@@ -363,6 +410,7 @@ const App = () => {
     <Stack space="space.200">
       <Heading size="large">Decision Register</Heading>
       <Text>Decisions your team already made, enforced as guardrails on new work.</Text>
+      <GettingStarted />
       {!decisions ? (
         <Spinner label="Loading decisions" />
       ) : (

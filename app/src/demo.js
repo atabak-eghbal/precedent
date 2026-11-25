@@ -70,7 +70,7 @@ async function ensureProject(api, projectKey, leadAccountId, log) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       key: projectKey,
-      name: DEMO_PROJECT.name,
+      name: `${DEMO_PROJECT.name.replace(' (demo)', '')} (demo ${projectKey})`,
       projectTypeKey: 'software',
       projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-simplified-kanban-classic',
       leadAccountId,
@@ -103,8 +103,14 @@ export async function setupDemo(opts = {}) {
   const api = as(opts.mode || 'user');
   const projectKey = (opts.projectKey || DEMO_PROJECT.key).toUpperCase();
   const state = (await getDemoState()) || { pages: {}, workItems: {} };
+  state.pages = state.pages || {};
+  state.workItems = state.workItems || {};
   const log = [];
   const problems = [];
+  // Time budget per call: the UI calls again until done, so no single call nears the 25 s resolver limit.
+  const deadline = Date.now() + (opts.budgetMs || 15000);
+  const outOfTime = () => Date.now() > deadline;
+  let more = false;
 
   if (!opts.skipConfluence) {
     try {
@@ -112,6 +118,11 @@ export async function setupDemo(opts = {}) {
       state.space = { id: space.id, key: space.key || DEMO_SPACE.key };
       const decisions = await listDecisions();
       for (const p of sourcePages()) {
+        if (state.pages[p.title]?.id) continue;
+        if (outOfTime()) {
+          more = true;
+          break;
+        }
         const page = await ensurePage(api, space.id, p, log);
         state.pages[p.title] = { id: page.id, url: pageUrl(page) };
         for (const id of p.decisionIds) {
@@ -119,20 +130,26 @@ export async function setupDemo(opts = {}) {
           if (d && d.source?.id !== page.id) await saveDecisionPatch(id, { source: { ...d.source, id: page.id, url: pageUrl(page) } });
         }
       }
-      const cap = await ensurePage(api, space.id, CAPTURE_PAGE, log);
-      state.pages[CAPTURE_PAGE.title] = { id: cap.id, url: pageUrl(cap), capture: true };
+      if (!more && !state.pages[CAPTURE_PAGE.title]?.id) {
+        const cap = await ensurePage(api, space.id, CAPTURE_PAGE, log);
+        state.pages[CAPTURE_PAGE.title] = { id: cap.id, url: pageUrl(cap), capture: true };
+      }
     } catch (e) {
       problems.push(String(e.message || e));
     }
   }
 
-  if (!opts.skipJira) {
+  if (!opts.skipJira && !more) {
     try {
       await ensureProject(api, projectKey, opts.accountId, log);
       state.projectKey = projectKey;
       const typeId = await taskTypeId(api, projectKey);
       for (const w of DEMO_WORK_ITEMS) {
         if (state.workItems[w.ref]?.projectKey === projectKey) continue;
+        if (outOfTime()) {
+          more = true;
+          break;
+        }
         const res = await api.requestJira(route`/rest/api/3/issue`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -149,7 +166,10 @@ export async function setupDemo(opts = {}) {
   }
 
   state.updatedAt = new Date().toISOString();
+  state.status = problems.length ? 'failed' : more ? 'running' : 'done';
+  state.progress = [...(more ? state.progress || [] : []), ...log].slice(-30);
+  state.problems = problems;
   await kvs.set(DEMO_KEY, state);
   await recordEvent({ type: 'demo-setup', ok: problems.length === 0, actor: opts.accountId || null });
-  return { ok: problems.length === 0, log, problems, state };
+  return { ok: problems.length === 0, more, log, problems, state };
 }

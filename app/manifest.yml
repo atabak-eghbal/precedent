@@ -299,8 +299,6 @@ permissions:
     - write:confluence-space
     - read:graph:user:atlassian
     - read:graph:issue:jira
-    - read:graph:page:confluence
-    - read:graph:team:atlassian
     - write:object:jira
     - read:object:jira
     - delete:object:jira

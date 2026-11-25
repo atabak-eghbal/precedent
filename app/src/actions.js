@@ -1,12 +1,13 @@
 // Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
 import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
-import { getWorkItem, getPage } from './atlassian.js';
+import { getWorkItem, getPage, isSiteAdmin } from './atlassian.js';
 import { syncOne } from './connector.js';
 import { checkMyWork } from './graph.js';
 
 export function actorFrom(context, payload) {
-  const accountId = context?.accountId ?? context?.principal?.accountId ?? payload?.context?.accountId ?? null;
+  // Identity only from the platform context, never from model-supplied payload fields.
+  const accountId = context?.accountId ?? context?.principal?.accountId ?? null;
   return { accountId };
 }
 
@@ -84,14 +85,14 @@ export async function getDecisionAction(payload) {
 
 export async function recordDecisionAction(payload, context) {
   const page = payload?.context?.confluence?.contentId;
-  const res = await createDecision(
-    {
-      ...payload,
-      sourceKind: payload?.sourceUrl || page ? 'confluence' : 'manual',
-      sourceId: payload?.sourceId || page || null,
-    },
-    actorFrom(context, payload),
-  );
+  const actor = actorFrom(context, payload);
+  if (payload?.supersedes && !(await isSiteAdmin())) {
+    return { error: `Only a site admin can supersede ${payload.supersedes} from an agent. Record the new decision without "supersedes", or supersede it in the Decision Register.` };
+  }
+  // Whitelist what a model may set; owner account ids and scopes are never taken from model input.
+  const pick = ['title', 'statement', 'ruleKind', 'triggers', 'exceptions', 'rationale', 'subject', 'ownerName', 'sourceTitle', 'supersedes'];
+  const input = Object.fromEntries(pick.filter((k) => typeof payload?.[k] === 'string').map((k) => [k, payload[k]]));
+  const res = await createDecision({ ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null }, actor);
   if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
   await syncOne(res.decision.id, res.decision.supersedes);
   return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.` };

@@ -123,15 +123,27 @@ const App = () => {
           {result.verdict === 'conflict'
             ? 'This work goes against a recorded decision.'
             : result.verdict === 'related'
-              ? 'No conflicts. These decisions are relevant:'
+              ? result.compliant.length
+                ? 'No conflicts. This work complies with the decisions below.'
+                : 'No conflicts. These decisions are relevant:'
               : `No recorded decision applies (${result.decisionsChecked} checked).`}
         </Text>
       </Inline>
       {result.conflicts.map((c) => (
         <Conflict key={c.decision.id} c={c} ack={acknowledged[c.decision.id]} onChanged={load} />
       ))}
-      {[...result.compliant, ...result.related].slice(0, 4).map((r) => (
-        <SectionMessage key={r.decision.id} appearance="discovery" title={`${r.decision.id} · ${r.decision.title}`}>
+      {result.compliant.slice(0, 3).map((r) => (
+        <SectionMessage key={r.decision.id} appearance="success" title={`Complies with ${r.decision.id} · ${r.decision.title}`}>
+          <Text>{r.decision.statement}</Text>
+          {r.evidence?.[0] ? (
+            <Text>
+              <Em>{`Mentions “${r.evidence[0].quote.match}” but ${r.evidence[0].reason}.`}</Em>
+            </Text>
+          ) : null}
+        </SectionMessage>
+      ))}
+      {result.related.slice(0, 3).map((r) => (
+        <SectionMessage key={r.decision.id} appearance="discovery" title={`Related: ${r.decision.id} · ${r.decision.title}`}>
           <Text>{r.decision.statement}</Text>
           <Text>
             <Em>{r.note}</Em>

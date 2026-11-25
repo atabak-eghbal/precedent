@@ -7,6 +7,19 @@ const EVT_PREFIX = 'event:';
 const SEQ_KEY = 'meta:decision-seq';
 const SEEDED_KEY = 'meta:seeded-v1';
 
+async function keysByPrefix(prefix) {
+  const out = [];
+  let cursor;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    out.push(...page.results.map((r) => r.key));
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+}
+
 async function listByPrefix(prefix) {
   const out = [];
   let cursor;
@@ -42,10 +55,20 @@ export async function getDecision(id) {
   return (await kvs.get(DEC_PREFIX + String(id).toUpperCase())) || null;
 }
 
-async function nextId() {
-  const n = ((await kvs.get(SEQ_KEY)) || 0) + 1;
-  await kvs.set(SEQ_KEY, n);
-  return `DEC-${n}`;
+// Ids are claimed with FAIL_IF_EXISTS, so concurrent creates can never share or overwrite a DEC-n.
+async function claimId(decision) {
+  let n = ((await kvs.get(SEQ_KEY)) || 0) + 1;
+  for (let attempt = 0; attempt < 20; attempt++, n++) {
+    const id = `DEC-${n}`;
+    try {
+      await kvs.set(DEC_PREFIX + id, { ...decision, id }, { keyPolicy: 'FAIL_IF_EXISTS' });
+      await kvs.set(SEQ_KEY, n);
+      return id;
+    } catch (e) {
+      if (!/exist/i.test(String(e?.message || e?.code || ''))) throw e;
+    }
+  }
+  throw new Error('Could not allocate a decision id');
 }
 
 function cleanList(v) {
@@ -59,9 +82,10 @@ function cleanList(v) {
 
 export function validateDecisionInput(input) {
   const errors = [];
-  const title = String(input.title || '').trim();
-  const statement = String(input.statement || '').trim();
-  const ruleKind = String(input.ruleKind || 'forbid').toLowerCase();
+  const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+  const title = str(input.title).trim();
+  const statement = str(input.statement).trim();
+  const ruleKind = (str(input.ruleKind) || 'forbid').toLowerCase();
   const triggers = cleanList(input.triggers);
   if (title.length < 4) errors.push('title is required (at least 4 characters)');
   if (statement.length < 10) errors.push('statement is required (at least 10 characters)');
@@ -89,10 +113,8 @@ export function validateDecisionInput(input) {
 export async function createDecision(input, actor) {
   const { errors, value } = validateDecisionInput(input);
   if (errors.length) return { ok: false, errors };
-  const id = await nextId();
   const now = new Date().toISOString();
   const decision = {
-    id,
     ...value,
     owner: { accountId: input.ownerAccountId || actor?.accountId || null, displayName: input.ownerName || null },
     decidedAt: input.decidedAt || now.slice(0, 10),
@@ -106,15 +128,18 @@ export async function createDecision(input, actor) {
     createdAt: now,
     createdBy: actor?.accountId || null,
   };
+  let old = null;
   if (input.supersedes) {
-    const old = await getDecision(input.supersedes);
-    if (old && old.status === 'active') {
-      decision.supersedes = old.id;
-      await kvs.set(DEC_PREFIX + old.id, { ...old, status: 'superseded', supersededBy: id, updatedAt: now });
-      await recordEvent({ type: 'superseded', decisionId: old.id, by: id, actor: actor?.accountId || null });
-    }
+    old = await getDecision(input.supersedes);
+    if (!old || old.status !== 'active') return { ok: false, errors: [`${input.supersedes} is not an active decision, so it cannot be superseded`] };
+    decision.supersedes = old.id;
   }
-  await kvs.set(DEC_PREFIX + id, decision);
+  const id = await claimId(decision);
+  decision.id = id;
+  if (old) {
+    await kvs.set(DEC_PREFIX + old.id, { ...old, status: 'superseded', supersededBy: id, updatedAt: now });
+    await recordEvent({ type: 'superseded', decisionId: old.id, by: id, actor: actor?.accountId || null });
+  }
   await recordEvent({ type: 'created', decisionId: id, actor: actor?.accountId || null });
   return { ok: true, decision };
 }
@@ -123,6 +148,7 @@ export async function setStatus(id, status, actor) {
   const d = await getDecision(id);
   if (!d) return { ok: false, errors: [`${id} not found`] };
   if (!['active', 'revoked'].includes(status)) return { ok: false, errors: ['status must be active or revoked'] };
+  if (d.status === 'superseded') return { ok: false, errors: [`${d.id} was superseded by ${d.supersededBy}; supersede that decision instead of reactivating this one`] };
   const updated = { ...d, status, updatedAt: new Date().toISOString() };
   await kvs.set(DEC_PREFIX + d.id, updated);
   await recordEvent({ type: status === 'revoked' ? 'revoked' : 'reactivated', decisionId: d.id, actor: actor?.accountId || null });
@@ -137,10 +163,34 @@ export async function saveDecisionPatch(id, patch) {
   return updated;
 }
 
+const MAX_EVENTS = 500;
+
 export async function recordEvent(evt) {
   const at = new Date().toISOString();
   const key = `${EVT_PREFIX}${at}:${Math.random().toString(36).slice(2, 8)}`;
   await kvs.set(key, { ...evt, at });
+  if (Math.random() < 0.05) await pruneEvents();
+}
+
+// Keep the activity log bounded: keys sort by timestamp, so drop the oldest beyond MAX_EVENTS.
+export async function pruneEvents() {
+  const keys = (await keysByPrefix(EVT_PREFIX)).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_EVENTS))) await kvs.delete(k);
+}
+
+// Acknowledgements are stored per work item, so checks never scan the whole activity log.
+const ACK_PREFIX = 'ack:';
+
+export async function recordAck(workItem, decisionId, reason, actor) {
+  const ack = { workItem, decisionId, reason, actor, at: new Date().toISOString() };
+  await kvs.set(`${ACK_PREFIX}${workItem}:${decisionId}`, ack);
+  await recordEvent({ type: 'acknowledged', decisionId, workItem, reason, actor });
+  return ack;
+}
+
+export async function listAcks(workItem) {
+  const acks = await listByPrefix(`${ACK_PREFIX}${workItem}:`);
+  return Object.fromEntries(acks.map((a) => [a.decisionId, a]));
 }
 
 export async function listEvents({ decisionId, workItem } = {}) {
@@ -151,10 +201,7 @@ export async function listEvents({ decisionId, workItem } = {}) {
 }
 
 export async function resetDemo() {
-  const keys = [
-    ...(await kvs.query().where('key', WhereConditions.beginsWith(DEC_PREFIX)).limit(100).getMany()).results.map((r) => r.key),
-    ...(await kvs.query().where('key', WhereConditions.beginsWith(EVT_PREFIX)).limit(100).getMany()).results.map((r) => r.key),
-  ];
+  const keys = [...(await keysByPrefix(DEC_PREFIX)), ...(await keysByPrefix(EVT_PREFIX)), ...(await keysByPrefix(ACK_PREFIX))];
   for (const k of keys) await kvs.delete(k);
   await kvs.delete(SEEDED_KEY);
   await kvs.delete(SEQ_KEY);

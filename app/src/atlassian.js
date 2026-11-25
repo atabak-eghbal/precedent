@@ -8,6 +8,9 @@ export function adfToText(node) {
   if (!node) return '';
   if (typeof node === 'string') return node;
   if (node.type === 'text') return node.text || '';
+  if (node.type === 'hardBreak') return '\n';
+  if (node.type === 'mention') return node.attrs?.text || '';
+  if (node.type === 'inlineCard') return node.attrs?.url || '';
   const inner = (node.content || []).map(adfToText).join(node.type === 'doc' ? '\n' : '');
   const block = ['paragraph', 'heading', 'listItem', 'blockquote', 'codeBlock', 'tableRow', 'panel', 'rule'];
   return block.includes(node.type) ? inner + '\n' : inner;
@@ -32,8 +35,19 @@ export function htmlToText(html) {
 
 // External MCP clients can lack the per-user consent that asUser() needs (a known Forge issue). Detect that case.
 export function isConsentError(e) {
-  const s = `${e?.name || ''} ${e?.code || ''} ${e?.message || ''} ${e?.status || ''}`;
-  return /NEEDS_AUTHENTICATION|consent|UNAUTHENTICATED|401|authentication required/i.test(s);
+  return e?.name === 'NEEDS_AUTHENTICATION_ERR' || e?.status === 401 || /NEEDS_AUTHENTICATION/.test(String(e?.message || ''));
+}
+
+// Site admins (Jira ADMINISTER) may revoke decisions, reset demo data and run setup.
+export async function isSiteAdmin() {
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+    if (!res.ok) return false;
+    const body = await res.json();
+    return Boolean(body.permissions?.ADMINISTER?.havePermission);
+  } catch {
+    return false;
+  }
 }
 
 // True when the account may browse the work item (checked by the app, so no user consent is needed).

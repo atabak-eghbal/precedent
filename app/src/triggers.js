@@ -3,7 +3,7 @@
 import { route } from '@forge/api';
 import { as, getWorkItem } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listEvents, recordEvent, refreshSeedRules } from './store.js';
+import { listDecisions, listAcks, recordEvent, refreshSeedRules } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
 import { syncAll, getConnection, indexStatus } from './connector.js';
 
@@ -16,20 +16,24 @@ export async function checkAndLabel(issueKey) {
   const item = await getWorkItem(issueKey, 'app');
   if (!item.ok) return { ok: false, error: item.error };
   const result = checkText(item.text, await listDecisions(), { project: item.project });
-  const acks = new Set((await listEvents({ workItem: item.key })).filter((e) => e.type === 'acknowledged').map((e) => e.decisionId));
+  const acks = new Set(Object.keys(await listAcks(item.key)));
   const open = result.conflicts.filter((c) => !acks.has(c.decision.id)).map((c) => c.decision.id);
   const acknowledged = result.conflicts.filter((c) => acks.has(c.decision.id)).map((c) => c.decision.id);
 
-  const want = new Set(item.labels.filter((l) => l !== CONFLICT && l !== ACK));
-  if (open.length) want.add(CONFLICT);
-  else if (acknowledged.length) want.add(ACK);
-  const changed = want.size !== item.labels.length || [...want].some((l) => !item.labels.includes(l));
+  // Add/remove only our own labels, so labels added by people in the meantime are never overwritten.
+  const wantConflict = open.length > 0;
+  const wantAck = !wantConflict && acknowledged.length > 0;
+  const ops = [];
+  if (wantConflict !== item.labels.includes(CONFLICT)) ops.push(wantConflict ? { add: CONFLICT } : { remove: CONFLICT });
+  if (wantAck !== item.labels.includes(ACK)) ops.push(wantAck ? { add: ACK } : { remove: ACK });
+  const changed = ops.length > 0;
   if (changed) {
-    await api.requestJira(route`/rest/api/3/issue/${item.key}`, {
+    const res = await api.requestJira(route`/rest/api/3/issue/${item.key}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: { labels: [...want] } }),
+      body: JSON.stringify({ update: { labels: ops } }),
     });
+    if (!res.ok) console.error('label update failed', item.key, res.status);
   }
 
   const prevRes = await api.requestJira(route`/rest/api/3/issue/${item.key}/properties/${PROP}`);
@@ -46,9 +50,14 @@ export async function checkAndLabel(issueKey) {
   return { ok: true, key: item.key, ...summary, labelsChanged: changed };
 }
 
+const WATCHED = new Set(['summary', 'description', 'labels']);
+
 export async function onIssueEvent(event) {
   const key = event?.issue?.key;
   if (!key) return;
+  // On updates, only re-check when the text (or our labels) changed: bulk status or assignee edits cost nothing.
+  const items = event?.changelog?.items;
+  if (event?.eventType === 'avi:jira:updated:issue' && Array.isArray(items) && !items.some((i) => WATCHED.has(String(i.field).toLowerCase()))) return;
   try {
     const r = await checkAndLabel(key);
     console.log('auto-check', JSON.stringify(r));
@@ -60,10 +69,12 @@ export async function onIssueEvent(event) {
 // Development-only web trigger, so setup and checks can be driven from the terminal. Removed before release.
 export async function devTrigger(request) {
   const q = request.queryParameters || {};
+  // Disabled unless DEV_TRIGGER_KEY is set for the environment and supplied; removed from the manifest before release.
+  if (!process.env.DEV_TRIGGER_KEY || q.key?.[0] !== process.env.DEV_TRIGGER_KEY) return { statusCode: 404, headers: {}, body: '' };
   const action = q.action?.[0];
   let out;
   try {
-    if (action === 'setup-demo') out = await setupDemo({ mode: 'app', projectKey: q.project?.[0], accountId: q.lead?.[0], skipConfluence: q.skipConfluence?.[0] === '1', skipJira: q.skipJira?.[0] === '1' });
+    if (action === 'setup-demo') out = await setupDemo({ mode: 'app', budgetMs: Number(q.budget?.[0]) || 15000, projectKey: q.project?.[0], accountId: q.lead?.[0], skipConfluence: q.skipConfluence?.[0] === '1', skipJira: q.skipJira?.[0] === '1' });
     else if (action === 'check') out = await checkAndLabel(q.key?.[0]);
     else if (action === 'state') out = await getDemoState();
     else if (action === 'graph-sync') out = await syncAll();

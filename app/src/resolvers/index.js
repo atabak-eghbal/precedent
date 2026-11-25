@@ -1,8 +1,8 @@
 import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
-import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo } from '../store.js';
-import { getWorkItem, addComment } from '../atlassian.js';
-import { setupDemo, getDemoState } from '../demo.js';
+import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks } from '../store.js';
+import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
+import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus } from '../connector.js';
 import { checkMyWork } from '../graph.js';
@@ -23,9 +23,7 @@ define('checkIssue', async (req) => {
   if (!item.ok) return { error: item.error };
   const decisions = await listDecisions();
   const result = checkText(item.text, decisions, { project: item.project });
-  const events = await listEvents({ workItem: key });
-  const acknowledged = {};
-  for (const e of events) if (e.type === 'acknowledged' && !acknowledged[e.decisionId]) acknowledged[e.decisionId] = e;
+  const acknowledged = await listAcks(key);
   return { item: { key: item.key, summary: item.summary }, result, acknowledged, siteUrl: req.context.siteUrl || null };
 });
 
@@ -41,7 +39,8 @@ define('acknowledge', async (req) => {
   const key = issueKeyOf(req);
   const why = String(reason || '').trim();
   if (why.length < 5) return { ok: false, error: 'Give a short reason (at least 5 characters).' };
-  await recordEvent({ type: 'acknowledged', decisionId, workItem: key, reason: why.slice(0, 500), actor: req.context.accountId });
+  if (!(await getDecision(decisionId))) return { ok: false, error: 'Decision not found.' };
+  await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId);
   return { ok: true };
 });
 
@@ -76,7 +75,13 @@ define('createDecision', async (req) => {
   return r;
 });
 
+const adminOnly = async () => ((await isSiteAdmin()) ? null : { ok: false, errors: ['Only a site admin can do this.'], error: 'Only a site admin can do this.' });
+
+define('whoami', async () => ({ admin: await isSiteAdmin() }));
+
 define('setStatus', async (req) => {
+  const denied = await adminOnly();
+  if (denied) return denied;
   const r = await setStatus(req.payload?.id, req.payload?.status, actor(req));
   if (r.ok) await syncOne(r.decision.id);
   return r;
@@ -89,25 +94,30 @@ define('graphStatus', async () => {
   return { connected: Boolean(conn), connection: conn ? { name: conn.name, connectedAt: conn.connectedAt, lastSync: conn.lastSync, lastAccepted: conn.lastAccepted } : null, sample: conn ? await indexStatus('DEC-3') : null };
 });
 
-define('graphSync', async () => syncAll());
+define('graphSync', async () => (await adminOnly()) || syncAll());
 
 define('activity', async () => ({ events: (await listEvents()).slice(0, 100) }));
 
-define('resetDemo', async () => resetDemo());
+define('resetDemo', async () => (await adminOnly()) || resetDemo());
 
 define('demoState', async () => ({ state: await getDemoState() }));
 
+// Demo setup runs in time-boxed steps; the Register calls 'setupDemo' again while `more` is true.
 define('setupDemo', async (req) => {
-  const r = await setupDemo({ mode: 'user', projectKey: req.payload?.projectKey, accountId: req.context.accountId });
-  for (const w of Object.values(r.state.workItems || {})) {
-    try {
-      await checkAndLabel(w.key);
-    } catch (e) {
-      r.problems.push(`Check of ${w.key} failed: ${e.message || e}`);
+  const denied = await adminOnly();
+  if (denied) return denied;
+  const r = await setupDemo({ mode: 'app', projectKey: req.payload?.projectKey, accountId: req.context.accountId, budgetMs: 15000 });
+  if (!r.more && r.ok) {
+    for (const w of Object.values(r.state.workItems || {})) {
+      try {
+        await checkAndLabel(w.key);
+      } catch (e) {
+        r.problems.push(`Check of ${w.key} failed: ${e.message || e}`);
+      }
     }
+    r.graph = await syncAll();
   }
-  r.graph = await syncAll();
-  return r;
+  return { ok: r.ok, more: r.more, problems: r.problems, progress: r.log };
 });
 
 export const handler = resolver.getDefinitions();
