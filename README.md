@@ -46,12 +46,12 @@ Claude Code and Cursor through MCP.
 
 | Where | What happens |
 |---|---|
-| **Jira work item** | A *Precedent* panel shows the verdict (conflict, related, clear) with the exact words that triggered it, the decision, its owner, date and source page. **Ask owner** posts a comment for the owner; **Proceed anyway** records a reason on the audit trail. |
+| **Jira work item** | The verdict sits next to the fields (*Precedent: conflict · DEC-3*). The panel shows the exact words that triggered it, the decision, its owner, how long ago it was decided and the source page. **Ask owner** mentions the owner in a comment; **Proceed anyway** records a reason on the audit trail; **Not a conflict** dismisses a false alarm and counts it against the rule. |
 | **Every create and edit** | A product trigger checks the work item in the background and labels conflicts `decision-conflict` (searchable with JQL, visible on boards). |
-| **Decision Register** (Jira apps menu) | All decisions with status and supersede chains; *My work* (your assigned items across spaces, via Teamwork Graph); *Try a check* on any text; *Record a decision*; *Activity*; one-click *Demo setup*. |
-| **Rovo agent** | "Does this work item go against anything we decided?", "What have we decided about X?", and "Capture the decisions on this page": it reads a Confluence page, proposes structured decisions, and records the ones you confirm. |
-| **MCP for coding agents** | `check-plan`, `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`. An open-source [SKILL.md](skills/precedent/SKILL.md) tells Claude Code or Cursor to check its plan before implementing a ticket. |
-| **Teamwork Graph** | Every decision is published to the graph as a Document, so Rovo Search and Chat find "what we decided" across the organization. *My work* reads the user's assigned Jira work from the graph. |
+| **Decision Register** (Jira apps menu) | All decisions with status, supersede chains and, per rule, conflicts caught and the false-alarm rate; *My work* (your assigned items across spaces, via Teamwork Graph); *Try a check* on any text; *Record a decision*; *Activity*; one-click *Demo setup*. |
+| **Rovo agent** | "Does this work item go against anything we decided?", "What have we decided about X?", and "Capture the decisions on this page": it reads a Confluence page, proposes structured decisions, tests each proposed rule on a violating and a compliant example and on the last 90 days of work, and records the ones you confirm. |
+| **MCP for coding agents** | `check-plan` before coding and `check-diff` before committing: it reads only the added lines of a diff, applies path-scoped decisions per file, and answers with `file:line` evidence. Also `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`. The open-source [skill](skills/precedent/SKILL.md) ships a Claude Code hook that blocks `git commit` until the staged diff has been checked. |
+| **Teamwork Graph** | Every decision is published to the graph as a Document linked to the Jira work items it currently flags, so Rovo Search and Chat answer "can we store the cart in the browser?" or "what conflicts with DEC-3?" across the organization. *My work* reads the user's assigned Jira work from the graph. |
 
 ## How it works
 
@@ -150,7 +150,7 @@ Unit tests: `cd app && npm test`. Evaluation: `node eval/run.js eval/heldout.jso
 
 | Path | Contents |
 |---|---|
-| `app/manifest.yml` | Forge modules: work item panel, global page, Rovo agent, actions, `rovo:skill`, `rovo:mcp`, `graph:connector`, product trigger |
+| `app/manifest.yml` | Forge modules: work item panel and context (`jira:issuePanel`, `jira:issueContext`), global page, Rovo agent, actions, `rovo:skill`, `rovo:mcp`, `graph:connector`, product trigger |
 | `app/src/domain/` | Matcher, text processing, seeded decisions, demo content (pure, unit-tested) |
 | `app/src/` | Storage, Jira/Confluence access, actions, Teamwork Graph read and connector, triggers, resolvers |
 | `app/src/frontend/` | UI Kit screens: work item panel and Decision Register |
