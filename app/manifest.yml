@@ -53,6 +53,8 @@ modules:
         - Capture the decisions on this page
         - What have we decided about storing data in the browser?
       followUpPrompt: Suggest one useful next step, such as checking a related work item or recording a decision.
+      skills:
+        - decision-check
       actions:
         - check-work-item
         - check-plan
@@ -224,6 +226,15 @@ modules:
           type: string
           required: false
           description: Confluence page id. Optional when a page is open.
+  rovo:skill:
+    - key: decision-check
+      source:
+        dir: skills/decision-check
+      dependencies:
+        tools:
+          - check-work-item
+          - check-plan
+          - search-decisions
   rovo:mcp:
     - key: decision-guardrails-mcp
       name: Decision Guardrails
@@ -291,6 +302,13 @@ permissions:
     - read:object:jira
     - delete:object:jira
 app:
+  rovo:
+    tag: guardrl
+    description: Checks work and plans against your team's recorded decisions.
+    keywords:
+      - decisions
+      - adr
+      - guardrails
   runtime:
     name: nodejs24.x
     memoryMB: 256

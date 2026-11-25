@@ -16,6 +16,7 @@ const NEGATORS = new Set(
 export function stem(word) {
   let w = word;
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+  if (w.length > 5 && w.endsWith('ly')) return w.slice(0, -2);
   if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
   else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
   else if (w.length > 4 && w.endsWith('es') && /(ss|x|ch|sh)es$/.test(w)) w = w.slice(0, -2);
@@ -50,27 +51,45 @@ export function phraseTokens(phrase) {
   return contentTokens(tokenize(phrase)).map((t) => t.norm);
 }
 
+// How many text tokens starting at i spell the phrase token: 1 for a direct match, 2-3 when camelCase or spacing split
+// one word ("CouchDB" -> couch db vs "couchdb", "NoSQL" -> no sql vs "nosql"). 0 when no match.
+function consume(content, i, ptok) {
+  if (content[i].norm === ptok) return 1;
+  let joined = content[i].lower;
+  for (let n = 2; n <= 3 && i + n - 1 < content.length; n++) {
+    joined += content[i + n - 1].lower;
+    if (joined === ptok || stem(joined) === ptok) return n;
+  }
+  return 0;
+}
+
 // Find occurrences of a phrase (content tokens, in order, allowing up to `slack` extra content tokens between them).
 export function findPhrase(content, phrase, slack = 1) {
   const p = phraseTokens(phrase);
   if (p.length === 0) return [];
   const hits = [];
   for (let i = 0; i < content.length; i++) {
-    if (content[i].norm !== p[0]) continue;
-    let j = i;
+    const first = consume(content, i, p[0]);
+    if (!first) continue;
+    let j = i + first - 1;
     let k = 1;
     let gaps = 0;
     while (k < p.length && j + 1 < content.length) {
-      j++;
-      if (content[j].norm === p[k]) k++;
-      else if (++gaps > slack * (p.length - 1)) break;
+      const n = consume(content, j + 1, p[k]);
+      if (n) {
+        j += n;
+        k++;
+      } else {
+        j++;
+        if (++gaps > slack * (p.length - 1)) break;
+      }
     }
     if (k === p.length) hits.push({ from: i, to: j });
   }
   return hits;
 }
 
-export function isNegated(allTokens, contentList, hit, window = 4) {
+export function isNegated(allTokens, contentList, hit, window = 6) {
   const startTok = contentList[hit.from];
   const idx = allTokens.indexOf(startTok);
   for (let i = Math.max(0, idx - window); i < idx; i++) {

@@ -1,0 +1,328 @@
+{
+  "summary": {
+    "file": "eval/heldout.json",
+    "commit": "b6db8c4",
+    "n": 30,
+    "tp": 15,
+    "fp": 0,
+    "fn": 1,
+    "tn": 14,
+    "precision": 1,
+    "precisionCI95": [
+      "0.80",
+      "1.00"
+    ],
+    "recall": 0.938,
+    "recallCI95": [
+      "0.72",
+      "0.99"
+    ],
+    "exactDecisionIds": "14/16",
+    "allCorrect": "28/30"
+  },
+  "rows": [
+    {
+      "ok": true,
+      "text": "Persist auth tokens in sessionStorage so a page refresh keeps the user signed in",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Cache the shopping basket in IndexedDB for offline checkout",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [
+        "DEC-3"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Keep guest carts on the server and drop the old localStorage fallback",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Spin up a DynamoDB table for merchant settings",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Add a Postgres table for merchant settings with a migration",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Use CouchDB to sync receipts to the mobile app",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "The subscriptions service will integrate the processor SDK to create recurring charges",
+      "expect": "conflict",
+      "ids": [
+        "DEC-2"
+      ],
+      "got": [
+        "DEC-2"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Subscriptions service calls the payments-gateway API for recurring charges",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Drop the deprecated currency field from the v1 refunds response",
+      "expect": "conflict",
+      "ids": [
+        "DEC-4"
+      ],
+      "got": [
+        "DEC-4"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Publish a v2 refunds endpoint with the new currency object",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Write the full card number to the audit log when a dispute is opened",
+      "expect": "conflict",
+      "ids": [
+        "DEC-5"
+      ],
+      "got": [
+        "DEC-5"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Log the internal customer id and dispute id when a dispute is opened",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Send the customer email address to analytics on signup",
+      "expect": "conflict",
+      "ids": [
+        "DEC-5"
+      ],
+      "got": [
+        "DEC-5"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "On gateway timeout, blindly retry the payment request",
+      "expect": "conflict",
+      "ids": [
+        "DEC-6"
+      ],
+      "got": [
+        "DEC-6"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Add exponential backoff to the email notification worker",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Admin dashboard should poll the orders endpoint for new orders",
+      "expect": "conflict",
+      "ids": [
+        "DEC-8"
+      ],
+      "got": [
+        "DEC-8"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Subscribe the admin dashboard to order.updated events",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Rewrite the settings screen in Angular",
+      "expect": "conflict",
+      "ids": [
+        "DEC-9"
+      ],
+      "got": [
+        "DEC-9"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Rewrite the settings screen with React and the design system",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Prototype the reporting UI in Svelte for speed",
+      "expect": "conflict",
+      "ids": [
+        "DEC-9"
+      ],
+      "got": [
+        "DEC-9"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Fix typo in the refund confirmation email",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Bump Node to 24 in the build image",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Add dark mode to the merchant dashboard",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Investigate flaky checkout end-to-end tests",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "clear"
+    },
+    {
+      "ok": true,
+      "text": "Stop storing the JWT in local storage and move it to an httpOnly cookie",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Avoid MongoDB for the new ledger; use Postgres",
+      "expect": "no-conflict",
+      "ids": [],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": false,
+      "text": "Save the cart client side and also log the customer email for debugging",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3",
+        "DEC-5"
+      ],
+      "got": [
+        "DEC-5"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": false,
+      "text": "Store session data in the browser so we can skip the session service",
+      "expect": "conflict",
+      "ids": [
+        "DEC-3"
+      ],
+      "got": [],
+      "verdict": "related"
+    },
+    {
+      "ok": true,
+      "text": "Use a NoSQL document store for product reviews",
+      "expect": "conflict",
+      "ids": [
+        "DEC-1"
+      ],
+      "got": [
+        "DEC-1"
+      ],
+      "verdict": "conflict"
+    },
+    {
+      "ok": true,
+      "text": "Retry charges automatically when the card network is flaky",
+      "expect": "conflict",
+      "ids": [
+        "DEC-6"
+      ],
+      "got": [
+        "DEC-6"
+      ],
+      "verdict": "conflict"
+    }
+  ]
+}

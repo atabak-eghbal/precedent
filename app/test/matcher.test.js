@@ -65,3 +65,17 @@ test('search finds decisions by topic and id', () => {
   assert.equal(searchDecisions('DEC-4', SEED_DECISIONS)[0].decision.id, 'DEC-4');
   assert.equal(searchDecisions('which database should new services use', SEED_DECISIONS)[0].decision.id, 'DEC-1');
 });
+
+// Regressions found by the first held-out run (b6db8c4): word splitting, -ly stemming, negation window.
+test('camelCase-split words still match single-word triggers (CouchDB, NoSQL)', () => {
+  assert.equal(checkText('Use CouchDB for receipts', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-1');
+  assert.equal(checkText('Pick a NoSQL store for reviews', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-1');
+});
+
+test('adverbs stem to their adjective (blindly -> blind)', () => {
+  assert.equal(checkText('Blindly retry the request on timeout', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-6');
+});
+
+test('negation a few words before the trigger counts as compliance', () => {
+  assert.equal(checkText('Stop storing the JWT in local storage', SEED_DECISIONS).conflicts.length, 0);
+});
