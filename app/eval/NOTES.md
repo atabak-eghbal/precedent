@@ -10,6 +10,8 @@ Every set is committed before its first run. A set stops being blind once its fa
 | 4 | fda8d04 | heldout / heldout-2 after paired-term rules | 1.00 / 1.00 | 1.00 / 1.00 | 30/30, 37/37 | no |
 | **5** | **0156196** | **heldout-3.json (40, second blind case writer)** | **0.94 (0.73-0.99)** | **0.80 (0.58-0.92)** | **33/40** | **yes** |
 
+| 6 | 8627b21 | heldout-3 regression check after review fixes; negatives-dev.json (13, from a review, not blind) | 0.94 / - | 0.85 / - | 34/40, 13/13 | no new tuning on heldout-3 |
+
 Run 5 is the headline: the current matcher on 40 cases nobody tuned for. heldout-3 is not used for tuning.
 
 ## What each run changed

@@ -2,16 +2,32 @@
 
 # Decision Guardrails
 
-**Decisions your team already made become live guardrails.**
-New Jira work, and the plans of AI coding agents, are checked against them before anyone builds the wrong thing.
+**Nine months ago your team ruled something out. Today an AI agent is about to build it anyway.**
 
-A Forge app for Jira and Confluence with a Rovo agent, an MCP server for coding agents, and Teamwork Graph integration.
+Decision Guardrails turns the decisions your team already made in Confluence into guardrails that Jira work and AI
+coding agents are checked against, with the evidence, the owner and the source, before anyone builds the wrong thing.
 
 [Quick start](#quick-start-about-5-minutes) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [For coding agents](skills/decision-guardrails/SKILL.md)
 
 </div>
 
----
+> **The moment:** Claude Code is asked to implement *"remember the guest cart between visits"*. Before writing code it
+> calls Decision Guardrails over MCP and gets back: *conflict with DEC-3 "No session or cart data in browser storage",
+> decided Mar 3 in Security review SR-14, owner Dana Whitlock; evidence: "save the cart to [localStorage]"*. The agent
+> switches to the server-side cart API. The same check flags the PM's ticket in Jira, and Rovo can tell anyone what
+> was decided and why.
+
+## Why this is different
+
+| | Passive decision logs (Marketplace) | Rovo Decision Director | Rules files (CLAUDE.md, .cursorrules, ADR tools) | **Decision Guardrails** |
+|---|---|---|---|---|
+| Where decisions come from | Typed into a register | The decision doc under review | Hand-written in the repo | Captured from Confluence pages by Rovo, approved by a person |
+| Checks new work | No | No (helps you decide) | Only inside one repo's agent | Every Jira create/edit, any plan, any MCP agent |
+| Same rule for PMs and agents | No | No | No (developers only) | Yes |
+| Evidence, owner, source, supersede history | Partly | No | No | Yes |
+| Org-wide findability | App only | Rovo | No | Teamwork Graph, so Rovo Search and Chat |
+
+Decision Director helps you make a decision; Decision Guardrails makes sure it holds.
 
 ## The problem
 
@@ -100,6 +116,11 @@ Headline (run 5, blind, 40 cases written by a separate case writer that saw only
 | Conflict precision | Conflict recall | All verdicts correct |
 |---|---|---|
 | **0.94** (95% CI 0.73-0.99) | **0.80** (95% CI 0.58-0.92) | **33/40** |
+
+After a first external review we fixed verified bugs (false alarms on innocent look-alikes such as "log in
+with email", slow negation on long text, negation leaking across sentences). Re-running the untouched blind set as a
+regression check gave 34/40 (precision 0.94, recall 0.85); it was not used for tuning, but it is no longer the first
+look at it, so the table keeps the original blind number.
 
 How we got there, honestly: a first developer-written set (precision 0.91, recall 0.62) exposed three general bugs. A
 second, blind set showed that single trigger phrases cap recall at 0.47, because many decisions are combinations
