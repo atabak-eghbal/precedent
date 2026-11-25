@@ -170,6 +170,6 @@ export async function setupDemo(opts = {}) {
   state.progress = [...(more ? state.progress || [] : []), ...log].slice(-30);
   state.problems = problems;
   await kvs.set(DEMO_KEY, state);
-  await recordEvent({ type: 'demo-setup', ok: problems.length === 0, actor: opts.accountId || null });
+  if (!more || problems.length) await recordEvent({ type: 'demo-setup', ok: problems.length === 0, actor: opts.accountId || null });
   return { ok: problems.length === 0, more, log, problems, state };
 }

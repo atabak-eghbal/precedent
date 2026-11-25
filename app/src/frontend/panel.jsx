@@ -14,6 +14,7 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { decisionMeta as meta } from './format.js';
 
 const quoteStyle = xcss({ backgroundColor: 'color.background.neutral', padding: 'space.100', borderRadius: 'border.radius' });
 
@@ -26,11 +27,6 @@ const Evidence = ({ quote }) => (
     </Text>
   </Box>
 );
-
-const meta = (d) =>
-  [d.owner ? `Owner: ${d.owner}` : null, d.decidedAt ? `decided ${d.decidedAt}` : null, d.source?.title ? `source: ${d.source.title}` : null]
-    .filter(Boolean)
-    .join(' · ');
 
 const Conflict = ({ c, ack, onChanged }) => {
   const [mode, setMode] = useState(null);
@@ -117,7 +113,7 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Inline space="space.100" alignBlock="center">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
         {lozenge}
         <Text>
           {result.verdict === 'conflict'

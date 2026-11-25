@@ -8,6 +8,7 @@ import ForgeReconciler, {
   Heading,
   Inline,
   Label,
+  Link,
   Lozenge,
   SectionMessage,
   Select,
@@ -24,6 +25,9 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { decisionMeta, shortDate, shortTime } from './format.js';
+
+const itemLink = (key) => <Link href={`/browse/${key}`}>{key}</Link>;
 
 const pad = xcss({ paddingBlock: 'space.200' });
 const quoteStyle = xcss({ backgroundColor: 'color.background.neutral', padding: 'space.100', borderRadius: 'border.radius' });
@@ -41,7 +45,8 @@ const DecisionsTab = ({ decisions, reload }) => {
     setMsg(r.ok ? null : (r.errors || [r.error]).join('; '));
     reload();
   };
-  const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', ''].map((c, i) => ({ key: String(i), content: c })) };
+  const widths = [7, 47, 9, 12, 12, 8, 9];
+  const head = { cells: ['ID', 'Decision', 'Rule', 'Owner', 'Decided', 'Status', ''].map((c, i) => ({ key: String(i), content: c, width: widths[i] })) };
   const rows = decisions.map((d) => ({
     key: d.id,
     cells: [
@@ -62,7 +67,7 @@ const DecisionsTab = ({ decisions, reload }) => {
       },
       { key: 'rule', content: ruleLozenge(d.ruleKind) },
       { key: 'owner', content: d.owner?.displayName || '—' },
-      { key: 'decided', content: d.decidedAt || '—' },
+      { key: 'decided', content: d.decidedAt ? shortDate(d.decidedAt) : '—' },
       { key: 'status', content: statusLozenge(d.status) },
       {
         key: 'act',
@@ -121,6 +126,9 @@ const TryTab = () => {
                     </Text>
                   </Box>
                 ))}
+                <Text>
+                  <Em>{decisionMeta(c.decision)}</Em>
+                </Text>
               </SectionMessage>
             ))}
             {[...r.compliant, ...r.related].map((x) => (
@@ -176,7 +184,10 @@ const RecordTab = ({ decisions, reload }) => {
           <Label labelFor="ruleKind">Rule</Label>
           <Select inputId="ruleKind" options={RULES} value={RULES.find((o) => o.value === f.ruleKind)} onChange={(o) => setF({ ...f, ruleKind: o.value })} />
         </Stack>
-        {field('triggers', 'Violation triggers', 'Comma separated. a|b = any of; a|b + c|d = one of each close together. e.g. localStorage|IndexedDB + token|cart', true)}
+        {field('triggers', 'Violation triggers', 'localStorage|IndexedDB + token|cart, client-side session', true)}
+        <Text>
+          <Em>Comma separated. a|b matches any of them; a|b + c|d needs one of each, close together.</Em>
+        </Text>
         {field('exceptions', 'Compliance cues', 'Phrases that mean the work complies when near a trigger (e.g. server side, httpOnly cookie)')}
         {field('rationale', 'Why', 'The reason, so people can judge exceptions', true)}
         <UserPicker
@@ -235,20 +246,39 @@ const ActivityTab = () => {
   const checks = events.filter((e) => e.type === 'check');
   const caught = checks.filter((e) => e.verdict === 'conflict').length;
   const describe = (e) =>
-    e.type === 'check'
-      ? `Check (${e.source}${e.workItem ? ' ' + e.workItem : ''}): ${e.verdict}${e.conflicts?.length ? ' — ' + e.conflicts.join(', ') : ''}`
-      : e.type === 'acknowledged'
-        ? `${e.workItem} proceeded despite ${e.decisionId}: “${e.reason}”`
-        : e.type === 'asked-owner'
-          ? `${e.workItem}: asked the owner of ${e.decisionId}`
-          : `${e.decisionId} ${e.type}${e.by ? ' by ' + e.by : ''}`;
+    e.type === 'check' ? (
+      <>
+        {`Check (${e.source}) `}
+        {e.workItem ? itemLink(e.workItem) : null}
+        {`: ${e.verdict}${e.conflicts?.length ? ' — ' + e.conflicts.join(', ') : ''}`}
+      </>
+    ) : e.type === 'acknowledged' ? (
+      <>
+        {itemLink(e.workItem)}
+        {` proceeded despite ${e.decisionId}: “${e.reason}”`}
+      </>
+    ) : e.type === 'asked-owner' ? (
+      <>
+        {itemLink(e.workItem)}
+        {`: asked the owner of ${e.decisionId}`}
+      </>
+    ) : e.type === 'demo-setup' ? (
+      e.ok ? 'Demo workspace set up' : 'Demo setup finished with problems'
+    ) : (
+      `${e.decisionId || ''} ${e.type}${e.by ? ' by ' + e.by : ''}`.trim()
+    );
+  // The trigger can fire twice for one change (create, then label update); show identical neighbours once.
+  const sig = (e) => [e.type, e.workItem, e.verdict, (e.conflicts || []).join(), e.decisionId, e.at?.slice(0, 16)].join('|');
+  const shown = events.filter((e, i) => i === 0 || sig(e) !== sig(events[i - 1])).slice(0, 40);
   return (
     <Box xcss={pad}>
-      <Stack space="space.150">
+      <Stack space="space.100">
         <Text>{`${checks.length} checks, ${caught} conflicts caught.`}</Text>
-        {events.slice(0, 40).map((e, i) => (
+        {shown.map((e, i) => (
           <Text key={i}>
-            <Em>{e.at.slice(0, 16).replace('T', ' ')}</Em> {describe(e)}
+            <Em>{shortTime(e.at)}</Em>
+            {'  '}
+            {describe(e)}
           </Text>
         ))}
       </Stack>
@@ -267,7 +297,15 @@ const MyWorkTab = () => {
   const rows = (r.items || []).map((i) => ({
     key: i.key,
     cells: [
-      { key: 'k', content: `${i.key} ${i.summary}` },
+      {
+        key: 'k',
+        content: (
+          <Text>
+            {itemLink(i.key)}
+            {` ${i.summary}`}
+          </Text>
+        ),
+      },
       { key: 's', content: i.status || '' },
       { key: 'v', content: i.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : i.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="success">clear</Lozenge> },
       { key: 'd', content: i.conflicts.map((c) => `${c.id} (“${c.evidence}”)`).join(', ') },
@@ -299,7 +337,7 @@ const GraphStatus = () => {
   };
   return g.connected ? (
     <SectionMessage appearance="success" title="Published to Teamwork Graph">
-      <Text>{`Decisions are searchable in Rovo. Last sync: ${g.connection.lastSync || 'pending'} (${g.connection.lastAccepted ?? 0} decisions). Index status of DEC-3: ${g.sample?.status || 'unknown'}.`}</Text>
+      <Text>{`Decisions are searchable in Rovo. Last sync: ${g.connection.lastSync ? shortTime(g.connection.lastSync) : 'pending'} (${g.connection.lastAccepted ?? 0} decisions). Index status of DEC-3: ${g.sample?.status || 'unknown'}.`}</Text>
       <Button appearance="subtle" isDisabled={busy} onClick={sync}>Sync now</Button>
     </SectionMessage>
   ) : (
@@ -396,7 +434,7 @@ const DemoTab = ({ reload }) => {
             <Text>{(state.progress || []).slice(-1)[0] || 'Queued'}</Text>
           </SectionMessage>
         ) : null}
-        {state?.status === 'done' ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`Open ${Object.values(state.workItems || {})[0]?.key || 'a demo work item'} to see the Precedent panel.`}</Text></SectionMessage> : null}
+        {state?.status === 'done' ? <SectionMessage appearance="success" title="Demo workspace ready"><Text>{`Open ${(Object.values(state.workItems || {}).find((w) => w.expect === 'conflict') || Object.values(state.workItems || {})[0])?.key || 'a demo work item'} to see a conflict in the Precedent panel.`}</Text></SectionMessage> : null}
         {state?.status === 'failed' ? (
           <SectionMessage appearance="warning" title="Some steps did not complete">
             {(state.problems || []).map((p, i) => (
@@ -408,7 +446,10 @@ const DemoTab = ({ reload }) => {
           <Stack space="space.050">
             <Heading size="small">Demo work items</Heading>
             {items.map(([ref, w]) => (
-              <Text key={ref}>{`${w.key} · expected: ${w.expect}`}</Text>
+              <Text key={ref}>
+                {itemLink(w.key)}
+                {` · expected: ${w.expect}`}
+              </Text>
             ))}
           </Stack>
         ) : null}
@@ -433,7 +474,6 @@ const App = () => {
   }, []);
   return (
     <Stack space="space.200">
-      <Heading size="large">Decision Register</Heading>
       <Text>Decisions your team already made, enforced as guardrails on new work.</Text>
       <GettingStarted />
       {!decisions ? (

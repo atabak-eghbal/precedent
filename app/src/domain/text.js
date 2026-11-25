@@ -123,11 +123,23 @@ export function isNegated(allTokens, contentList, hit, window = 6) {
   return null;
 }
 
+const flat = (t) => t.replace(/[ \t]*\n+\s*/g, ' · ').replace(/\s+/g, ' ');
+
 export function excerpt(text, start, end, pad = 60) {
-  const s = Math.max(0, start - pad);
-  const e = Math.min(text.length, end + pad);
-  const before = text.slice(s, start).replace(/\s+/g, ' ');
-  const match = text.slice(start, end).replace(/\s+/g, ' ');
-  const after = text.slice(end, e).replace(/\s+/g, ' ');
+  let s = Math.max(0, start - pad);
+  let e = Math.min(text.length, end + pad);
+  // Snap to word boundaries so a quote never starts or ends mid-word.
+  if (s > 0) {
+    const ws = text.slice(s, start).search(/\s/);
+    s = ws === -1 ? start : s + ws + 1;
+  }
+  if (e < text.length) {
+    const tail = text.slice(end, e);
+    const ws = tail.search(/\s\S*$/);
+    e = ws === -1 ? end : end + ws;
+  }
+  const before = flat(text.slice(s, start));
+  const match = flat(text.slice(start, end));
+  const after = flat(text.slice(end, e));
   return { before: (s > 0 ? '…' : '') + before, match, after: after + (e < text.length ? '…' : '') };
 }
