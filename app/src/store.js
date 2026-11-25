@@ -315,3 +315,8 @@ export async function pageDecisions(pageId) {
     caught: decisions.reduce((n, d) => n + (stats[d.id]?.flagged || 0), 0),
   };
 }
+
+// Clears every decision's flagged-work list (they are rebuilt as work items are checked).
+export async function clearFlags() {
+  for (const k of await keysByPrefix(FLAG_PREFIX)) await kvs.delete(k);
+}

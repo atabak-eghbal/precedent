@@ -150,6 +150,18 @@ export async function setupDemo(opts = {}) {
           more = true;
           break;
         }
+        // Reuse an item with the same summary from an earlier run, so setup never duplicates work items.
+        const found = await api.requestJira(route`/rest/api/3/search/jql`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ jql: `project = "${projectKey}" AND summary ~ "\\"${w.summary.replace(/"/g, '')}\\""`, fields: ['summary'], maxResults: 10 }),
+        });
+        const existing = found.ok ? ((await json(found)).issues || []).find((i) => i.fields?.summary === w.summary) : null;
+        if (existing) {
+          state.workItems[w.ref] = { key: existing.key, projectKey, expect: w.expect };
+          log.push(`Found ${existing.key} ${w.summary}`);
+          continue;
+        }
         const res = await api.requestJira(route`/rest/api/3/issue`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

@@ -3,7 +3,7 @@
 import { route } from '@forge/api';
 import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags } from './store.js';
+import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
 import { syncAll, syncOne, getConnection, indexStatus } from './connector.js';
 import { previewRule } from './preview.js';
@@ -99,7 +99,18 @@ export async function devTrigger(request) {
       });
       out = { status: res.status };
     }
-    else if (action === 'resolve-owner') {
+    else if (action === 'rebuild-flags') {
+      // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
+      await clearFlags();
+      const res = await as('app').requestJira(route`/rest/api/3/search/jql`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ jql: 'labels in ("decision-conflict", "decision-acknowledged")', fields: ['summary'], maxResults: 100 }),
+      });
+      const keys = res.ok ? ((await res.json()).issues || []).map((i) => i.key) : [];
+      for (const k of keys) await checkAndLabel(k);
+      out = { rechecked: keys, graph: await syncAll() };
+    } else if (action === 'resolve-owner') {
       // Dev check of exact-name owner linking; reports only booleans, never names.
       let name = q.name?.[0];
       if (q.self?.[0]) {
