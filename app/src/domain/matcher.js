@@ -132,7 +132,9 @@ function nearException(all, content, hit, exHits, window = 8) {
   const to = content[hit.to].i;
   const sents = new Set([content[hit.from].sent, content[hit.to].sent]);
   for (const e of exHits) {
-    if (!sents.has(all[e.from].sent)) continue;
+    // Same sentence, or a ticket's summary line explained by the first line of its description.
+    const titleExplained = content[hit.from].line === 0 && all[e.from].line === 1 && all[e.from].sent === content[hit.to].sent + 1;
+    if (!sents.has(all[e.from].sent) && !titleExplained) continue;
     if (!((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window))) continue;
     let negated = false;
     for (let k = Math.max(0, e.from - 3); k < e.from; k++) if (all[k].sent === all[e.from].sent && isNegator(all[k].lower)) negated = true;

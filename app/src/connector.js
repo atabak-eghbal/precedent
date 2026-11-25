@@ -2,7 +2,7 @@
 // find "what we decided" org-wide. Requires an admin to connect the connector once (Connected apps > Connections).
 import { graph } from '@forge/teamwork-graph';
 import { kvs } from '@forge/kvs';
-import { listDecisions, getDecision } from './store.js';
+import { listDecisions, getDecision, getFlags } from './store.js';
 
 const CONN_KEY = 'meta:graph-connection';
 const SITE_KEY = 'meta:site-url';
@@ -23,7 +23,7 @@ const readableTrigger = (t) =>
     .map((g) => g.split('|').map((x) => x.trim()).filter(Boolean).join(' or '))
     .join(', together with ');
 
-function docText(d) {
+function docText(d, flagged = []) {
   return [
     `Decision ${d.id}: ${d.title}.`,
     d.statement,
@@ -33,12 +33,13 @@ function docText(d) {
     d.decidedAt ? `Decided: ${d.decidedAt}.` : null,
     d.source?.title ? `Source: ${d.source.title}.` : null,
     d.triggers?.length ? `Precedent flags new work that mentions: ${d.triggers.map(readableTrigger).join('; ')}.` : null,
+    flagged.length ? `Work items that currently conflict with ${d.id}: ${flagged.join(', ')}.` : `No open work items conflict with ${d.id}.`,
   ]
     .filter(Boolean)
     .join('\n');
 }
 
-export function toDocument(d, siteUrl) {
+export function toDocument(d, siteUrl, flagged = []) {
   const created = d.createdAt || new Date().toISOString();
   const updated = d.updatedAt || created;
   const fallback = siteUrl ? `${siteUrl}/jira` : 'https://www.atlassian.com';
@@ -53,9 +54,11 @@ export function toDocument(d, siteUrl) {
     createdAt: created,
     lastUpdatedAt: updated,
     permissions: [{ accessControls: [{ principals: [{ type: 'ATLASSIAN_WORKSPACE' }] }] }],
+    // Links the decision to the Jira work items it currently flags, so the graph connects work to the decision.
+    associations: { lastUpdatedAt: updated, set: [{ associationType: 'issueIdOrKeys', values: flagged.slice(0, 100) }] },
     'atlassian:document': {
       type: { category: 'DOCUMENT', mimeType: 'text/plain' },
-      content: { mimeType: 'text/plain', text: docText(d) },
+      content: { mimeType: 'text/plain', text: docText(d, flagged) },
       labels: ['decision', d.status, d.ruleKind].filter(Boolean),
     },
   };
@@ -65,7 +68,9 @@ export async function syncDecisions(decisions) {
   const conn = await getConnection();
   if (!conn) return { ok: false, skipped: 'No Teamwork Graph connection yet (an admin connects it once in Connected apps).' };
   const siteUrl = await kvs.get(SITE_KEY);
-  const objects = decisions.filter((d) => d.status !== 'revoked').map((d) => toDocument(d, siteUrl));
+  const live = decisions.filter((d) => d.status !== 'revoked');
+  const flags = await Promise.all(live.map((d) => getFlags(d.id)));
+  const objects = live.map((d, i) => toDocument(d, siteUrl, d.status === 'active' ? flags[i] : []));
   const revoked = decisions.filter((d) => d.status === 'revoked').map((d) => `decision-${d.id}`);
   const out = { accepted: 0, rejected: [] };
   for (let i = 0; i < objects.length; i += 100) {

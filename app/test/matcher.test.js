@@ -151,3 +151,14 @@ test('camelCase cues and dotted identifiers', () => {
   assert.equal(verdictOf('Move the JWT out of localStorage into an httpOnly cookie').ids.includes('DEC-3'), false);
   assert.equal(verdictOf("Don't use window.localStorage for the cart").ids.includes('DEC-3'), false);
 });
+
+test('a summary line is explained by the first line of its description', () => {
+  assert.equal(verdictOf('Make webhook retries safe\nRetry the charge with an idempotency key so replays never double charge.').verdict, 'related');
+  // but not by a later sentence
+  assert.deepEqual(verdictOf('Keep the JWT in localStorage. Later we can move to a server side session.').ids, ['DEC-3']);
+});
+
+test('every demo work item gives its expected verdict (what new users see first)', async () => {
+  const { DEMO_WORK_ITEMS } = await import('../src/domain/demo-content.js');
+  for (const w of DEMO_WORK_ITEMS) assert.equal(checkText(`${w.summary}\n${w.description}`, SEED_DECISIONS).verdict, w.expect, w.ref);
+});

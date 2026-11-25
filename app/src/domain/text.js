@@ -38,18 +38,20 @@ export function tokenize(text) {
   const re = /[A-Za-z0-9]+/g;
   let m;
   let sent = 0;
+  let line = 0;
   let prevEnd = 0;
   while ((m = re.exec(text)) !== null) {
     // A dot only ends a sentence before whitespace: "window.localStorage", "v1.2" and "app.js" stay one sentence.
     const gap = text.slice(prevEnd, m.index);
     if (/[!?;\n]/.test(gap) || /\.\s/.test(gap)) sent++;
+    if (gap.includes('\n')) line++;
     prevEnd = m.index + m[0].length;
     const word = m[0];
     const parts = word.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
     let offset = m.index;
     for (const part of parts) {
       const lower = part.toLowerCase();
-      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent });
+      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent, line });
       offset += part.length;
     }
   }

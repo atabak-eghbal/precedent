@@ -197,6 +197,28 @@ export async function pruneEvents() {
 
 // Acknowledgements are stored per work item, so checks never scan the whole activity log.
 const ACK_PREFIX = 'ack:';
+const FLAG_PREFIX = 'flags:';
+const MAX_FLAGS = 100;
+
+// Which work items each decision currently flags (open conflicts). Published to Teamwork Graph as associations.
+export async function getFlags(decisionId) {
+  return (await kvs.get(FLAG_PREFIX + decisionId)) || [];
+}
+
+// Records that `workItem` now conflicts with exactly `openIds`; returns the decision ids whose list changed.
+export async function updateFlags(workItem, openIds, allIds) {
+  const changed = [];
+  const open = new Set(openIds);
+  for (const id of allIds) {
+    const cur = await getFlags(id);
+    const has = cur.includes(workItem);
+    if (open.has(id) === has) continue;
+    const next = open.has(id) ? [workItem, ...cur].slice(0, MAX_FLAGS) : cur.filter((k) => k !== workItem);
+    await kvs.set(FLAG_PREFIX + id, next);
+    changed.push(id);
+  }
+  return changed;
+}
 
 export async function recordAck(workItem, decisionId, reason, actor) {
   const ack = { workItem, decisionId, reason, actor, at: new Date().toISOString() };
@@ -218,7 +240,7 @@ export async function listEvents({ decisionId, workItem } = {}) {
 }
 
 export async function resetDemo() {
-  const keys = [...(await keysByPrefix(DEC_PREFIX)), ...(await keysByPrefix(EVT_PREFIX)), ...(await keysByPrefix(ACK_PREFIX))];
+  const keys = [...(await keysByPrefix(DEC_PREFIX)), ...(await keysByPrefix(EVT_PREFIX)), ...(await keysByPrefix(ACK_PREFIX)), ...(await keysByPrefix(FLAG_PREFIX))];
   for (const k of keys) await kvs.delete(k);
   await kvs.delete(SEEDED_KEY);
   await kvs.delete(SEQ_KEY);

@@ -3,9 +3,9 @@
 import { route } from '@forge/api';
 import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, refreshSeedRules } from './store.js';
+import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
-import { syncAll, getConnection, indexStatus } from './connector.js';
+import { syncAll, syncOne, getConnection, indexStatus } from './connector.js';
 import { previewRule } from './preview.js';
 
 const CONFLICT = 'decision-conflict';
@@ -47,6 +47,14 @@ export async function checkAndLabel(issueKey) {
       body: JSON.stringify(summary),
     });
     await recordEvent({ type: 'check', source: 'automatic', workItem: item.key, verdict: result.verdict, conflicts: open });
+  }
+  // Keep each decision's list of flagged work items current, and republish the decisions whose list changed.
+  try {
+    const decisions = await listDecisions();
+    const moved = await updateFlags(item.key, open, decisions.map((d) => d.id));
+    if (moved.length) await syncOne(...moved);
+  } catch (e) {
+    console.error('flag update failed', String(e));
   }
   return { ok: true, key: item.key, ...summary, labelsChanged: changed };
 }
