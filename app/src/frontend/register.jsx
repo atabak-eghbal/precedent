@@ -228,6 +228,59 @@ const ActivityTab = () => {
   );
 };
 
+const MyWorkTab = () => {
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    invoke('myWork').then(setR).catch((e) => setR({ error: String(e) }));
+  }, []);
+  if (!r) return <Spinner label="Asking Teamwork Graph for your work" />;
+  if (r.error) return <SectionMessage appearance="warning" title="Could not read your work"><Text>{r.error}</Text></SectionMessage>;
+  const head = { cells: ['Work item', 'Status', 'Verdict', 'Decision'].map((c, i) => ({ key: String(i), content: c })) };
+  const rows = (r.items || []).map((i) => ({
+    key: i.key,
+    cells: [
+      { key: 'k', content: `${i.key} ${i.summary}` },
+      { key: 's', content: i.status || '' },
+      { key: 'v', content: i.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : i.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="success">clear</Lozenge> },
+      { key: 'd', content: i.conflicts.map((c) => `${c.id} (“${c.evidence}”)`).join(', ') },
+    ],
+  }));
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.200">
+        <Text>{r.items?.length ? `Teamwork Graph found ${r.items.length} work items assigned to you across all spaces; ${r.conflicts} conflict with a recorded decision.` : r.note}</Text>
+        {rows.length ? <DynamicTable head={head} rows={rows} rowsPerPage={20} /> : null}
+      </Stack>
+    </Box>
+  );
+};
+
+const GraphStatus = () => {
+  const [g, setG] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => invoke('graphStatus').then(setG);
+  useEffect(() => {
+    load();
+  }, []);
+  if (!g) return null;
+  const sync = async () => {
+    setBusy(true);
+    await invoke('graphSync');
+    setBusy(false);
+    load();
+  };
+  return g.connected ? (
+    <SectionMessage appearance="success" title="Published to Teamwork Graph">
+      <Text>{`Decisions are searchable in Rovo. Last sync: ${g.connection.lastSync || 'pending'} (${g.connection.lastAccepted ?? 0} decisions). Index status of DEC-3: ${g.sample?.status || 'unknown'}.`}</Text>
+      <Button appearance="subtle" isDisabled={busy} onClick={sync}>Sync now</Button>
+    </SectionMessage>
+  ) : (
+    <SectionMessage appearance="information" title="Make decisions searchable in Rovo (optional)">
+      <Text>An admin connects the Teamwork Graph connector once: admin.atlassian.com, Apps, Sites, this site, Connected apps, Decision Guardrails, Connections, Connect.</Text>
+    </SectionMessage>
+  );
+};
+
 const DemoTab = ({ reload }) => {
   const [state, setState] = useState(undefined);
   const [busy, setBusy] = useState(false);
@@ -254,6 +307,7 @@ const DemoTab = ({ reload }) => {
   return (
     <Box xcss={pad}>
       <Stack space="space.200">
+        <GraphStatus />
         <Text>
           Creates a Confluence space with the pages behind each decision plus a meeting page to capture decisions from, and a
           Jira space with work items that conflict, comply or are unrelated. Safe to run again.
@@ -315,6 +369,7 @@ const App = () => {
         <Tabs id="register-tabs">
           <TabList>
             <Tab>Decisions</Tab>
+            <Tab>My work</Tab>
             <Tab>Try a check</Tab>
             <Tab>Record a decision</Tab>
             <Tab>Activity</Tab>
@@ -322,6 +377,9 @@ const App = () => {
           </TabList>
           <TabPanel>
             <DecisionsTab decisions={decisions} reload={reload} />
+          </TabPanel>
+          <TabPanel>
+            <MyWorkTab />
           </TabPanel>
           <TabPanel>
             <TryTab />

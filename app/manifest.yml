@@ -60,7 +60,36 @@ modules:
         - get-decision
         - record-decision
         - read-confluence-page
+        - check-my-work
+  graph:connector:
+    - key: decision-connector
+      name: Decision Guardrails
+      icons:
+        light: resource:icons;guardrails.svg
+        dark: resource:icons;guardrails.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+      datasource:
+        onConnectionChange:
+          function: onConnectionChange
   action:
+    - key: check-my-work
+      name: Check my assigned work
+      function: checkMyWorkAction
+      actionVerb: GET
+      description: |
+        Uses Teamwork Graph to find every Jira work item assigned to the current user across all spaces, and checks
+        each against the team's recorded decisions. Returns conflicts first.
+      inputs:
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Optional free text; not used.
     - key: check-plan
       name: Check plan against decisions
       function: checkPlan
@@ -204,6 +233,7 @@ modules:
         - search-decisions
         - get-decision
         - record-decision
+        - check-my-work
   trigger:
     - key: work-item-checker
       function: onIssueEvent
@@ -214,6 +244,10 @@ modules:
     - key: dev-trigger
       function: devTrigger
   function:
+    - key: onConnectionChange
+      handler: index.onConnectionChange
+    - key: checkMyWorkAction
+      handler: index.checkMyWorkAction
     - key: onIssueEvent
       handler: index.onIssueEvent
     - key: devTrigger
@@ -253,6 +287,9 @@ permissions:
     - read:graph:issue:jira
     - read:graph:page:confluence
     - read:graph:team:atlassian
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
 app:
   runtime:
     name: nodejs24.x

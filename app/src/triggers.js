@@ -5,6 +5,7 @@ import { as, getWorkItem } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
 import { listDecisions, listEvents, recordEvent } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
+import { syncAll, getConnection, indexStatus } from './connector.js';
 
 const CONFLICT = 'decision-conflict';
 const ACK = 'decision-acknowledged';
@@ -65,6 +66,8 @@ export async function devTrigger(request) {
     if (action === 'setup-demo') out = await setupDemo({ mode: 'app', projectKey: q.project?.[0], accountId: q.lead?.[0], skipConfluence: q.skipConfluence?.[0] === '1', skipJira: q.skipJira?.[0] === '1' });
     else if (action === 'check') out = await checkAndLabel(q.key?.[0]);
     else if (action === 'state') out = await getDemoState();
+    else if (action === 'graph-sync') out = await syncAll();
+    else if (action === 'graph-status') out = { connection: await getConnection(), sample: await indexStatus(q.id?.[0] || 'DEC-3') };
     else if (action === 'create-test') {
       const res = await as('app').requestJira(route`/rest/api/3/issue`, {
         method: 'POST',

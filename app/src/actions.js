@@ -2,6 +2,8 @@
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
 import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
 import { getWorkItem, getPage } from './atlassian.js';
+import { syncOne } from './connector.js';
+import { checkMyWork } from './graph.js';
 
 export function actorFrom(context, payload) {
   const accountId = context?.accountId ?? context?.principal?.accountId ?? payload?.context?.accountId ?? null;
@@ -91,7 +93,20 @@ export async function recordDecisionAction(payload, context) {
     actorFrom(context, payload),
   );
   if (!res.ok) return { error: 'Not recorded: ' + res.errors.join('; '), hint: 'Fix the fields and call again.' };
+  await syncOne(res.decision.id, res.decision.supersedes);
   return { recorded: summarize(res.decision), triggers: res.decision.triggers, message: `Recorded ${res.decision.id}. New work that matches its triggers will now be flagged.` };
+}
+
+// check-my-work: Teamwork Graph tells us what is assigned to the user across all spaces; each item is checked.
+export async function checkMyWorkAction(payload, context) {
+  const actor = actorFrom(context, payload);
+  const cloudId = payload?.context?.cloudId || context?.cloudId || null;
+  const r = await checkMyWork(actor.accountId, cloudId);
+  if (r.error) return r;
+  return {
+    headline: r.items.length ? `${r.conflicts} of ${r.items.length} work items assigned to you conflict with a recorded decision.` : r.note,
+    ...r,
+  };
 }
 
 // get-page-text: lets the Rovo agent read a Confluence page to propose decisions.
