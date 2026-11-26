@@ -6,7 +6,7 @@ import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel, fullReset } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDocuments } from '../connector.js';
 import api, { route } from '@forge/api';
-import { checkMyWork } from '../graph.js';
+import { checkMyWork, checkMyTeam } from '../graph.js';
 import { previewRule } from '../preview.js';
 import { visibleDecisions, redact, withoutRuleText } from '../visibility.js';
 
@@ -160,6 +160,13 @@ define('setStatus', async (req) => {
 define('previewRule', async (req) => previewRule(req.payload || {}));
 
 define('myWork', async (req) => checkMyWork(req.context.accountId, req.context.cloudId));
+
+define('myTeam', async (req) => {
+  const r = await checkMyTeam(req.context.accountId, req.context.cloudId);
+  const { kvs } = await import('@forge/kvs');
+  await kvs.set('meta:team-trace', { at: new Date().toISOString(), trace: r.trace, error: r.error || null, conflicts: r.conflicts ?? null, items: r.items?.length ?? null });
+  return r;
+});
 
 define('graphStatus', async () => {
   const conn = await getConnection();

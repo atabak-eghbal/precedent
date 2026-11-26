@@ -99,6 +99,7 @@ modules:
         - check-my-work
         - preview-rule
         - check-diff
+        - check-my-team
   graph:connector:
     - key: decision-connector
       name: Precedent
@@ -208,6 +209,19 @@ modules:
           type: string
           required: false
           description: Optional Jira space (project) key to scope the check, e.g. PAY
+    - key: check-my-team
+      name: Check my team's work against decisions
+      function: checkMyTeamAction
+      actionVerb: GET
+      description: |
+        Follows Teamwork Graph from the user to their teams, the members and everything assigned to them, and checks
+        each open work item against recorded decisions. Conflicts with a linked pull request come first.
+      inputs:
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Optional; not used.
     - key: check-work-item
       name: Check work item against decisions
       function: checkWorkItem
@@ -334,6 +348,7 @@ modules:
       tools:
         - check-plan
         - check-diff
+        - check-my-team
         - check-work-item
         - search-decisions
         - get-decision
@@ -367,6 +382,8 @@ modules:
       handler: index.checkMyWorkAction
     - key: checkDiffAction
       handler: index.checkDiffAction
+    - key: checkMyTeamAction
+      handler: index.checkMyTeamAction
     - key: onIssueEvent
       handler: index.onIssueEvent
     - key: devTrigger
@@ -407,6 +424,7 @@ permissions:
     - read:space:confluence
     - write:confluence-space
     - read:graph:user:atlassian
+    - read:graph:team:atlassian
     - read:graph:issue:jira
     - write:object:jira
     - read:object:jira

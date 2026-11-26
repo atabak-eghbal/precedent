@@ -105,7 +105,8 @@ export async function devTrigger(request) {
     else if (action === 'set-summary') {
       const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { summary: q.summary?.[0] } }) });
       out = { status: res.status };
-    } else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
+    } else if (action === 'team-trace') out = await (await import('@forge/kvs')).kvs.get('meta:team-trace');
+    else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
       await clearFlags();

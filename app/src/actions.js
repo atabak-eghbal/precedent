@@ -4,7 +4,7 @@ import { checkDiff, diffFingerprint } from './domain/diff.js';
 import { listDecisions, getDecision, createDecision, recordEvent, textHash } from './store.js';
 import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount, pageIsRestricted } from './atlassian.js';
 import { syncOne } from './connector.js';
-import { checkMyWork } from './graph.js';
+import { checkMyWork, checkMyTeam } from './graph.js';
 import { visibleDecisions, withoutRuleText, modeFor } from './visibility.js';
 
 export function actorFrom(context, payload) {
@@ -168,6 +168,18 @@ export async function checkMyWorkAction(payload, context) {
   return {
     headline: r.items.length ? `${r.conflicts} of ${r.items.length} work items assigned to you conflict with a recorded decision.` : r.note,
     ...r,
+  };
+}
+
+// check-my-team: Teamwork Graph from the user to their teams, members and assigned work; conflicts first, with linked
+// pull requests escalated.
+export async function checkMyTeamAction(payload, context) {
+  const r = await checkMyTeam(actorFrom(context, payload).accountId, payload?.context?.cloudId || context?.cloudId || null);
+  if (r.error) return { error: r.error };
+  return {
+    headline: r.teams.length ? `${r.conflicts} of ${r.items.length} open work items across your teams conflict with a recorded decision.` : r.note,
+    teams: r.teams,
+    items: r.items.filter((i) => i.verdict !== 'clear').slice(0, 25),
   };
 }
 

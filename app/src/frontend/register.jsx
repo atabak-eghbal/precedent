@@ -388,6 +388,47 @@ const MyWorkTab = () => {
   );
 };
 
+const MyTeamTab = () => {
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    invoke('myTeam').then(setR).catch((e) => setR({ error: String(e) }));
+  }, []);
+  if (!r) return <Spinner label="Following your teams in Teamwork Graph" />;
+  if (r.error) return <SectionMessage appearance="warning" title="Could not read your team's work"><Text>{r.error}</Text></SectionMessage>;
+  if (!r.teams?.length) return <SectionMessage appearance="information" title="No teams found"><Text>{r.note || 'Teamwork Graph lists no teams for you.'}</Text></SectionMessage>;
+  const head = { cells: ['Work item', 'Assignee', 'Verdict', 'Decision', 'Next step'].map((c, i) => ({ key: String(i), content: c })) };
+  const rows = (r.items || []).map((i) => ({
+    key: i.key,
+    cells: [
+      {
+        key: 'k',
+        content: (
+          <Text>
+            {itemLink(i.key)}
+            {` ${i.summary}`}
+          </Text>
+        ),
+      },
+      { key: 'a', content: i.assignee || '—' },
+      { key: 'v', content: i.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : i.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="default">no conflict</Lozenge> },
+      { key: 'd', content: i.conflicts.map((c) => `${c.id} (“${c.evidence}”)`).join(', ') },
+      { key: 'n', content: i.action ? (i.pullRequests ? <Lozenge appearance="moved">{`review ${i.pullRequests} linked PR${i.pullRequests > 1 ? 's' : ''}`}</Lozenge> : <Text>{i.action}</Text>) : '' },
+    ],
+  }));
+  return (
+    <Box xcss={pad}>
+      <Stack space="space.200">
+        <Text>
+          {`Teamwork Graph: your teams (${r.teams.map((t) => `${t.name || 'team'}, ${t.members} people`).join('; ')}) have ${r.items.length} open work items; `}
+          <Strong>{`${r.conflicts} conflict with a recorded decision`}</Strong>
+          {'. Conflicts with a linked pull request come first.'}
+        </Text>
+        {rows.length ? <DynamicTable head={head} rows={rows} rowsPerPage={20} /> : null}
+      </Stack>
+    </Box>
+  );
+};
+
 const GraphStatus = () => {
   const [g, setG] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -578,6 +619,7 @@ const App = () => {
           <TabList>
             <Tab>Decisions</Tab>
             <Tab>My work</Tab>
+            <Tab>My team</Tab>
             <Tab>Try a check</Tab>
             <Tab>Record a decision</Tab>
             <Tab>Activity</Tab>
@@ -588,6 +630,9 @@ const App = () => {
           </TabPanel>
           <TabPanel>
             <MyWorkTab />
+          </TabPanel>
+          <TabPanel>
+            <MyTeamTab />
           </TabPanel>
           <TabPanel>
             <TryTab />
