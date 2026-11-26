@@ -26,7 +26,7 @@ define('checkIssue', async (req) => {
   if (!item.ok) return { error: item.error };
   const decisions = await listDecisions();
   const result = checkText(item.text, decisions, { project: item.project });
-  const acknowledged = await listAcks(key);
+  const acknowledged = await listAcks(key, item.text);
   return { item: { key: item.key, summary: item.summary }, result, acknowledged, siteUrl: req.context.siteUrl || null };
 });
 
@@ -45,8 +45,9 @@ define('acknowledge', async (req) => {
   if (why.length < 5) return { ok: false, error: 'Give a short reason (at least 5 characters).' };
   if (!key) return { ok: false, error: 'Open a work item first.' };
   if (!(await getDecision(decisionId))) return { ok: false, error: 'Decision not found.' };
-  if (!(await getWorkItem(key)).ok) return { ok: false, error: 'You cannot view this work item.' };
-  await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId, kind);
+  const item = await getWorkItem(key);
+  if (!item.ok) return { ok: false, error: 'You cannot view this work item.' };
+  await recordAck(key, decisionId, why.slice(0, 500), req.context.accountId, kind, item.text);
   await checkAndLabel(key).catch(() => {}); // swap the conflict label for "acknowledged" now, not on the next edit
   return { ok: true };
 });
@@ -86,6 +87,19 @@ define('createDecision', async (req) => {
 });
 
 // After a decision changes status, re-check work items that carry a Precedent label so labels never go stale.
+async function relabelRecent(max = 30) {
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jql: 'updated >= -90d AND statusCategory != Done ORDER BY updated DESC', fields: ['summary'], maxResults: max }),
+    });
+    if (res.ok) await relabelKeys(((await res.json()).issues || []).map((i) => i.key));
+  } catch (e) {
+    console.error('recent relabel failed', String(e));
+  }
+}
+
 async function relabelKeys(keys) {
   for (let i = 0; i < keys.length; i += 10) await Promise.all(keys.slice(i, i + 10).map((k) => checkAndLabel(k).catch(() => {})));
 }
@@ -114,9 +128,11 @@ define('setStatus', async (req) => {
   if (denied) return denied;
   const r = await setStatus(req.payload?.id, req.payload?.status, actor(req));
   if (r.ok) {
-    await syncOne(r.decision.id);
-    // Only the work items this decision currently flags can change label; re-check those, not the whole site.
+    await syncOne(r.decision.id, r.decision.supersedes);
+    // Revoke: only the items this decision flags can change. Approve/reactivate: re-check recent work so the rule
+    // applies to existing items now, not on their next edit.
     if (r.decision.status === 'revoked') await relabelKeys(await getFlags(r.decision.id));
+    else await relabelRecent();
   }
   return r;
 });

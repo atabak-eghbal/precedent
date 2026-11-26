@@ -1,7 +1,7 @@
 // Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
 import { checkDiff } from './domain/diff.js';
-import { listDecisions, getDecision, createDecision, recordEvent } from './store.js';
+import { listDecisions, getDecision, createDecision, recordEvent, textHash } from './store.js';
 import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount } from './atlassian.js';
 import { syncOne } from './connector.js';
 import { checkMyWork } from './graph.js';
@@ -52,7 +52,7 @@ export async function checkPlan(payload, context) {
   if (text.length < 5) return { error: 'Provide the plan or ticket text to check in "text".' };
   const decisions = await listDecisions();
   const result = checkText(text, decisions, { paths: splitList(payload?.paths), project: payload?.project || undefined });
-  await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), textHash: textHash(text), actor: actorFrom(context, payload).accountId });
   return compact(result, 'this plan');
 }
 
@@ -62,7 +62,7 @@ export async function checkDiffAction(payload, context) {
   const diff = String(payload?.diff || '');
   if (diff.trim().length < 5) return { error: 'Provide the output of `git diff` (or `git diff --cached`) in "diff".' };
   const r = checkDiff(diff, await listDecisions(), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
-  await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: r.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: [...new Set([...r.conflicts, ...r.intentConflicts].map((c) => c.decision.id))], textHash: textHash(diff), actor: actorFrom(context, payload).accountId });
   const first = r.conflicts[0];
   const intentFirst = r.intentConflicts[0];
   return {

@@ -236,41 +236,68 @@ export async function updateFlags(workItem, openIds, allIds) {
 
 // kind 'proceed': the conflict is real but the team proceeds (logged reason). kind 'false-positive': the rule fired
 // on work that does not go against the decision; counted in the decision's false-alarm rate.
-export async function recordAck(workItem, decisionId, reason, actor, kind = 'proceed') {
-  const ack = { workItem, decisionId, reason, actor, kind, at: new Date().toISOString() };
+// A short fingerprint of the work item text an acknowledgement was given for.
+export function textHash(text) {
+  let h = 2166136261;
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36);
+}
+
+export async function recordAck(workItem, decisionId, reason, actor, kind = 'proceed', text = null) {
+  const ack = { workItem, decisionId, reason, actor, kind, textHash: text == null ? null : textHash(text), at: new Date().toISOString() };
   await kvs.set(`${ACK_PREFIX}${workItem}:${decisionId}`, ack);
   await recordEvent({ type: kind === 'false-positive' ? 'false-positive' : 'acknowledged', decisionId, workItem, reason, actor });
   return ack;
 }
 
-// Per-decision numbers for the Register: how often each rule fires and how often it is wrong.
+// Per-decision numbers for the Register, counted once per thing checked (not per check run):
+//   flagged    distinct work items, plans and diffs that went against the decision
+//   corrected  flagged work items whose latest check no longer conflicts, without a dismissal or "proceed anyway"
+//   proceeded  conflicts the team accepted with a logged reason
+//   falsePositives  flags dismissed as "not a conflict"
 export async function decisionStats() {
-  const events = await listByPrefix(EVT_PREFIX);
+  const events = (await listByPrefix(EVT_PREFIX)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  const flaggedBy = {}; // decision -> Set of "item:KEY" / "text:HASH"
+  const latest = {}; // work item -> latest list of conflicting decisions
+  const excused = new Set(); // "KEY|DEC" acknowledged or dismissed
   const stats = {};
-  const bump = (id, k) => {
-    stats[id] = stats[id] || { flagged: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 };
-    stats[id][k]++;
-  };
+  const s = (id) => (stats[id] = stats[id] || { flagged: 0, corrected: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 });
   for (const e of events) {
-    if (e.type === 'check') for (const id of e.conflicts || []) bump(id, 'flagged');
-    else if (e.type === 'acknowledged') bump(e.decisionId, 'proceeded');
-    else if (e.type === 'false-positive') bump(e.decisionId, 'falsePositives');
-    else if (e.type === 'asked-owner') bump(e.decisionId, 'askedOwner');
+    if (e.type === 'check') {
+      const subject = e.workItem ? `item:${e.workItem}` : `text:${e.textHash || e.at}`;
+      for (const id of e.conflicts || []) (flaggedBy[id] = flaggedBy[id] || new Set()).add(subject);
+      if (e.workItem) latest[e.workItem] = e.conflicts || [];
+    } else if (e.type === 'acknowledged') {
+      s(e.decisionId).proceeded++;
+      excused.add(`${e.workItem}|${e.decisionId}`);
+    } else if (e.type === 'false-positive') {
+      s(e.decisionId).falsePositives++;
+      excused.add(`${e.workItem}|${e.decisionId}`);
+    } else if (e.type === 'asked-owner') s(e.decisionId).askedOwner++;
+  }
+  for (const [id, subjects] of Object.entries(flaggedBy)) {
+    s(id).flagged = subjects.size;
+    for (const sub of subjects) {
+      if (!sub.startsWith('item:')) continue;
+      const key = sub.slice(5);
+      if (latest[key] && !latest[key].includes(id) && !excused.has(`${key}|${id}`)) s(id).corrected++;
+    }
   }
   for (const k of await keysByPrefix(FLAG_PREFIX)) {
     const id = k.slice(FLAG_PREFIX.length);
     const n = ((await kvs.get(k)) || []).length;
-    if (n) {
-      bump(id, 'open');
-      stats[id].open = n;
-    }
+    if (n) s(id).open = n;
   }
   return stats;
 }
 
-export async function listAcks(workItem) {
+// With `text`, acknowledgements given for an earlier version of the work item no longer count: after a material
+// edit the conflict comes back for review.
+export async function listAcks(workItem, text = null) {
   const acks = await listByPrefix(`${ACK_PREFIX}${workItem}:`);
-  return Object.fromEntries(acks.map((a) => [a.decisionId, a]));
+  const h = text == null ? null : textHash(text);
+  return Object.fromEntries(acks.filter((a) => !h || !a.textHash || a.textHash === h).map((a) => [a.decisionId, a]));
 }
 
 export async function listEvents({ decisionId, workItem } = {}) {

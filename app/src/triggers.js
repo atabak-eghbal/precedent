@@ -17,14 +17,14 @@ export async function checkAndLabel(issueKey, { force = false } = {}) {
   const item = await getWorkItem(issueKey, 'app');
   if (!item.ok) return { ok: false, error: item.error };
   const result = checkText(item.text, await listDecisions(), { project: item.project });
-  const acks = new Set(Object.keys(await listAcks(item.key)));
+  const acks = new Set(Object.keys(await listAcks(item.key, item.text)));
   const open = result.conflicts.filter((c) => !acks.has(c.decision.id)).map((c) => c.decision.id);
   const acknowledged = result.conflicts.filter((c) => acks.has(c.decision.id)).map((c) => c.decision.id);
 
   // Add/remove only our own labels, so labels added by people in the meantime are never overwritten.
   const wantConflict = open.length > 0;
   // A dismissed false alarm leaves no label; a real conflict the team proceeds with is labelled "acknowledged".
-  const ackKinds = await listAcks(item.key);
+  const ackKinds = await listAcks(item.key, item.text);
   const wantAck = !wantConflict && acknowledged.some((id) => ackKinds[id]?.kind !== 'false-positive');
   const ops = [];
   if (wantConflict !== item.labels.includes(CONFLICT)) ops.push(wantConflict ? { add: CONFLICT } : { remove: CONFLICT });
@@ -100,6 +100,7 @@ export async function devTrigger(request) {
       out = { status: res.status };
     }
     else if (action === 'reset-demo') out = await fullReset();
+    else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
       await clearFlags();
@@ -167,7 +168,7 @@ export async function contextStatus(payload) {
     const item = await getWorkItem(key, 'app');
     if (!item.ok) return { status: { type: 'lozenge', value: { label: 'not checked', type: 'default' } } };
     const result = checkText(item.text, await listDecisions(), { project: item.project });
-    const ackMap = await listAcks(item.key);
+    const ackMap = await listAcks(item.key, item.text);
     const acks = new Set(Object.keys(ackMap));
     const open = result.conflicts.filter((c) => !acks.has(c.decision.id));
     const value = open.length

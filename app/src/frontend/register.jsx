@@ -54,7 +54,7 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
     if (!s || !(s.flagged || s.falsePositives)) return '—';
     const fp = s.falsePositives || 0;
     const rate = Math.round((100 * fp) / Math.max(1, s.flagged));
-    return `${s.flagged}${fp ? ` · ${rate}% false` : ''}`;
+    return `${s.flagged}${s.corrected ? ` · ${s.corrected} fixed` : ''}${fp ? ` · ${rate}% false` : ''}`;
   };
   const rows = decisions.map((d) => ({
     key: d.id,
@@ -101,7 +101,10 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
   }));
   const active = decisions.filter((d) => d.status === 'active').length;
   const proposed = decisions.filter((d) => d.status === 'proposed').length;
-  const totals = Object.values(stats).reduce((a, s) => ({ flagged: a.flagged + (s.flagged || 0), fp: a.fp + (s.falsePositives || 0), open: a.open + (s.open || 0) }), { flagged: 0, fp: 0, open: 0 });
+  const totals = Object.values(stats).reduce(
+    (a, s) => ({ flagged: a.flagged + (s.flagged || 0), fp: a.fp + (s.falsePositives || 0), open: a.open + (s.open || 0), corrected: a.corrected + (s.corrected || 0) }),
+    { flagged: 0, fp: 0, open: 0, corrected: 0 },
+  );
   return (
     <Box xcss={pad}>
       <Stack space="space.200">
@@ -109,7 +112,7 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
         {totals.flagged ? (
           <Text>
             <Strong>{`${totals.flagged} conflicts caught`}</Strong>
-            {` · ${totals.open} work items open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% reported as false alarms` : 'no false alarms reported'}`}
+            {` (distinct work items, plans and diffs) · ${totals.corrected} corrected · ${totals.open} open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% dismissed as false alarms` : 'no false alarms reported'}`}
           </Text>
         ) : null}
         {proposed ? (
