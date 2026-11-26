@@ -194,3 +194,11 @@ test('negation and pairs are bound to one clause; a comma ends a trailing "not"'
   assert.equal(verdictOf('Cache theme preferences in localStorage, then email the QA team.').verdict === 'conflict', false);
   assert.equal(verdictOf('localStorage is not allowed for the cart').verdict === 'conflict', false);
 });
+
+test('"and" scopes cues and negation but not pairs; commas close or continue a negation', () => {
+  assert.deepEqual(verdictOf('Log the customer email and redact the password.').ids, ['DEC-5']);
+  assert.deepEqual(verdictOf('setInterval every 5 seconds and hit GET /orders/{id} until shipped').ids, ['DEC-8']);
+  assert.deepEqual(verdictOf('Do not change Postgres, add MongoDB for receipts.').ids, ['DEC-1']);
+  assert.deepEqual(verdictOf('No, store the cart in localStorage').ids, ['DEC-3']);
+  assert.equal(verdictOf('Do not, under any circumstances, store the JWT in localStorage').verdict === 'conflict', false);
+});

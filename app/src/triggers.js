@@ -186,7 +186,7 @@ export async function contextStatus(payload) {
           ? { label: 'dismissed', type: 'default' }
           : { label: 'proceeding', type: 'moved' }
         : result.compliant.length
-          ? { label: 'complies', type: 'success' } // it mentions a decision's topic and passes its compliance cues
+          ? { label: 'appears to comply', type: 'success' } // it mentions a decision's topic and passes its compliance cues
           : result.verdict === 'related'
             ? { label: 'related', type: 'inprogress' }
             : { label: 'no conflict', type: 'default' };

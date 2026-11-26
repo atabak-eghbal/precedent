@@ -159,6 +159,11 @@ const TryTab = () => {
         {res?.error ? <SectionMessage appearance="warning"><Text>{res.error}</Text></SectionMessage> : null}
         {r ? (
           <Stack space="space.150">
+            {r.truncated ? (
+              <SectionMessage appearance="warning" title="Only the first 50,000 characters were checked">
+                <Text>Check the rest separately before relying on this result.</Text>
+              </SectionMessage>
+            ) : null}
             <Inline space="space.100">
               {r.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : r.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="success">clear</Lozenge>}
               <Text>{`${r.decisionsChecked} decisions checked`}</Text>

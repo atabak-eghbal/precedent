@@ -15,6 +15,8 @@ const NEGATORS = new Set(
 
 // Words that start a new clause: a compliance cue after them qualifies a different action.
 const CLAUSE_WORDS = new Set(['then', 'but', 'however', 'whereas', 'afterwards']);
+// Finer scope for cues and negation only: "log the email and redact the password". Pairs may span "and".
+const SCOPE_WORDS = new Set([...CLAUSE_WORDS, 'and']);
 
 const POST_NEGATORS = new Set('banned forbidden prohibited deprecated disallowed not removed'.split(' '));
 
@@ -43,15 +45,21 @@ export function tokenize(text) {
   let sent = 0;
   let line = 0;
   let clause = 0;
+  let scope = 0;
   let prevEnd = 0;
   Object.defineProperty(out, '__text', { value: text, enumerable: false });
   while ((m = re.exec(text)) !== null) {
     // A dot only ends a sentence before whitespace: "window.localStorage", "v1.2" and "app.js" stay one sentence.
     const gap = text.slice(prevEnd, m.index);
+    if (gap.includes('\u2028')) line++; // line break inside code that is not a sentence break (diff text)
     if (/[!?;\n]/.test(gap) || /\.\s/.test(gap)) {
       sent++;
       clause++;
-    } else if (CLAUSE_WORDS.has(m[0].toLowerCase())) clause++; // "log the email, then redact the password"
+      scope++;
+    } else {
+      if (CLAUSE_WORDS.has(m[0].toLowerCase())) clause++;
+      if (SCOPE_WORDS.has(m[0].toLowerCase())) scope++;
+    } // "log the email, then redact the password"
     if (gap.includes('\n')) line++;
     prevEnd = m.index + m[0].length;
     const word = m[0];
@@ -59,7 +67,7 @@ export function tokenize(text) {
     let offset = m.index;
     for (const part of parts) {
       const lower = part.toLowerCase();
-      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent, line, clause });
+      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent, line, clause, scope });
       offset += part.length;
     }
   }
@@ -133,20 +141,35 @@ function negates(allTokens, i, idx, end, own) {
   return true;
 }
 
+// "Do not change Postgres, add MongoDB": the negation covers what came before the comma. "Do not, under any
+// circumstances, store...": nothing before the comma, so it reaches on. "No, store the cart...": an interjection.
+function closedByComma(allTokens, i, idx) {
+  if (i >= idx) return false;
+  const after = text_between(allTokens, i, i + 1);
+  if (allTokens[i].lower === 'no' && /,/.test(after)) return true;
+  if (/,/.test(after)) return false; // "do not, under any circumstances, ..." opens a parenthetical
+  let words = 0;
+  for (let k = i + 1; k < idx; k++) {
+    if (/,/.test(text_between(allTokens, k - 1, k)) && words > 0) return true;
+    if (!allTokens[k].stop) words++;
+  }
+  return /,/.test(text_between(allTokens, idx - 1, idx)) && words > 0;
+}
+
 // A negator shortly before the match, or inside a paired match ("keep carts on the server and drop the localStorage
 // fallback"), means the text moves away from the thing.
 export function isNegated(allTokens, contentList, hit, window = 6) {
   const idx = contentList[hit.from].i;
   const end = contentList[hit.to].i;
   const sent = contentList[hit.from].sent;
-  const clause = contentList[hit.from].clause;
+  const clause = contentList[hit.from].scope;
   // Words that are part of the matched terms themselves ("drop" in "drop ... v1", "No" in "NoSQL") are not negators.
   const own = new Set();
   for (const [a, b] of hit.parts || [[hit.from, hit.to]]) for (let k = a; k <= b; k++) own.add(contentList[k].i);
   for (let i = Math.max(0, idx - window); i < end; i++) {
     const t = allTokens[i];
-    if ((t.sent !== sent || t.clause !== clause) && i < idx) continue; // "do not change Postgres, but add MongoDB"
-    if (!own.has(i) && NEGATORS.has(t.lower) && negates(allTokens, i, idx, end, own)) return t.raw;
+    if ((t.sent !== sent || t.scope !== clause) && i < idx) continue; // "do not change Postgres, but add MongoDB"
+    if (!own.has(i) && NEGATORS.has(t.lower) && negates(allTokens, i, idx, end, own) && !closedByComma(allTokens, i, idx)) return t.raw;
   }
   // Passive negation right after the match, same sentence: "MongoDB is banned", "localStorage is not allowed".
   for (let i = end + 1; i <= Math.min(allTokens.length - 1, end + 3); i++) {

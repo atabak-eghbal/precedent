@@ -151,7 +151,7 @@ const App = () => {
         <Conflict key={c.decision.id} c={c} ack={acknowledged[c.decision.id]} onChanged={load} />
       ))}
       {result.compliant.slice(0, 3).map((r) => (
-        <SectionMessage key={r.decision.id} appearance="success" title={`Complies with ${r.decision.id} · ${r.decision.title}`}>
+        <SectionMessage key={r.decision.id} appearance="success" title={`Appears to comply with ${r.decision.id} · ${r.decision.title}`}>
           <Text>{r.decision.statement}</Text>
           {r.evidence?.[0] ? (
             <Text>

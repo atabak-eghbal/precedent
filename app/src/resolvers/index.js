@@ -11,6 +11,12 @@ import { previewRule } from '../preview.js';
 import { visibleDecisions, redact, withoutRuleText } from '../visibility.js';
 
 const resolver = new Resolver();
+
+// Results sent to the browser never carry raw rule text (a redacted decision's triggers would reveal its content).
+const forUi = (result) => {
+  const clean = (list) => (list || []).map((x) => ({ ...x, evidence: (x.evidence || []).map(({ trigger, ...e }) => e) }));
+  return { ...result, conflicts: clean(result.conflicts), related: clean(result.related), compliant: clean(result.compliant) };
+};
 const define = (name, fn) =>
   resolver.define(name, async (req) => {
     rememberSiteUrl(req.context.siteUrl).catch(() => {});
@@ -28,14 +34,14 @@ define('checkIssue', async (req) => {
   const decisions = await visibleDecisions('user');
   const result = checkText(item.text, decisions, { project: item.project });
   const acknowledged = await listAcks(key, item.text);
-  return { item: { key: item.key, summary: item.summary }, result, acknowledged, siteUrl: req.context.siteUrl || null };
+  return { item: { key: item.key, summary: item.summary }, result: forUi(result), acknowledged, siteUrl: req.context.siteUrl || null };
 });
 
 define('checkText', async (req) => {
   const text = String(req.payload?.text || '');
   if (text.trim().length < 5) return { error: 'Type at least a few words to check.' };
   const decisions = await visibleDecisions('user');
-  return { result: checkText(text, decisions, {}) };
+  return { result: forUi(checkText(text, decisions, {})) };
 });
 
 define('acknowledge', async (req) => {
@@ -89,7 +95,14 @@ define('getDecisionDetail', async (req) => {
 define('createDecision', async (req) => {
   if (req.payload?.supersedes && !(await isSiteAdmin())) return { ok: false, errors: ['Only a site admin can supersede a decision.'] };
   const r = await createDecision(req.payload || {}, actor(req));
-  if (r.ok) await syncOne(r.decision.id, r.decision.supersedes);
+  if (r.ok) {
+    await syncOne(r.decision.id, r.decision.supersedes);
+    // A supersede changes what existing work is judged against: re-check the old decision's flagged items and recent work.
+    if (r.decision.supersedes) {
+      await relabelKeys(await getFlags(r.decision.supersedes));
+      await relabelRecent();
+    }
+  }
   return r;
 });
 

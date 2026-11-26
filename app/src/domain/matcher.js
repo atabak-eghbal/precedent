@@ -128,7 +128,7 @@ function exceptionHits(all, exceptions) {
 
 // A cue counts only in the same sentence as the match, close to it, and when it is not itself negated
 // ("retry the charge without an idempotency key" does not comply).
-function nearException(all, content, hit, exHits, window = 8) {
+function nearException(all, content, hit, exHits, window = 8, sameLine = false) {
   const from = content[hit.from].i;
   const to = content[hit.to].i;
   // "...as a fallback", "also cache it in localStorage", "a backup copy": the violation happens in addition to the
@@ -147,13 +147,15 @@ function nearException(all, content, hit, exHits, window = 8) {
     }
   }
   const sents = new Set([content[hit.from].sent, content[hit.to].sent]);
-  const clauses = new Set([content[hit.from].clause, content[hit.to].clause]);
+  const clauses = new Set([content[hit.from].scope, content[hit.to].scope]);
   for (const e of exHits) {
     // Same sentence, or a ticket's summary line explained by the first line of its description.
-    const titleExplained = content[hit.from].line === 0 && all[e.from].line === 1 && all[e.from].sent === content[hit.to].sent + 1;
+    const titleExplained = !sameLine && content[hit.from].line === 0 && all[e.from].line === 1 && all[e.from].sent === content[hit.to].sent + 1;
+    // In code, a cue must be on a line the match touches: "backend.sendMetrics()" below does not excuse the line above.
+    if (sameLine && all[e.from].line !== content[hit.from].line && all[e.from].line !== content[hit.to].line) continue;
     if (!sents.has(all[e.from].sent) && !titleExplained) continue;
     // ...and in the same clause: in "log the raw email, then redact the password" the cue qualifies another action.
-    if (!titleExplained && !clauses.has(all[e.from].clause)) continue;
+    if (!titleExplained && !clauses.has(all[e.from].scope)) continue;
     if (!((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window))) continue;
     let negated = false;
     for (let k = Math.max(0, e.from - 3); k < e.from; k++) if (all[k].sent === all[e.from].sent && isNegator(all[k].lower)) negated = true;
@@ -221,7 +223,7 @@ export function checkText(rawText, decisions, ctx = {}) {
         const end = content[hit.to].end;
         const quote = excerpt(text, start, end);
         const negator = isNegated(all, content, hit);
-        const exception = negator ? null : nearException(all, content, hit, exHits);
+        const exception = negator ? null : nearException(all, content, hit, exHits, 8, ctx.cueSameLine === true);
         if (negator || exception) softEvidence.push({ trigger: trig, quote, reason: negator ? `preceded by "${negator}"` : `near "${exception}"` });
         else evidence.push({ trigger: trig, quote, start, end });
       }

@@ -12,7 +12,7 @@ import { createHash } from 'crypto';
 
 export const MAX_DIFF = 400000;
 const CHUNK = MAX_TEXT - 1000;
-const ROUTE = /(?:\b(?:router|app|api|server|fastify|express)\s*\.\s*(get|post|put|patch|delete|del|route|all)\s*\(\s*['"`]([^'"`]+)['"`])|(?:@(Get|Post|Put|Patch|Delete|Request)Mapping\(\s*(?:value\s*=\s*)?['"]([^'"]+)['"])|(?:@\w+\.(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"])/i;
+const ROUTE = /(?:\.route\(\s*['"`]([^'"`]+)['"`]\s*\)\s*\.\s*(get|post|put|patch|delete|all)\b)|(?:\b(?:router|app|api|server|fastify|express)\s*\.\s*(get|post|put|patch|delete|del|route|all)\s*\(\s*['"`]([^'"`]+)['"`])|(?:@(Get|Post|Put|Patch|Delete|Request)Mapping\(\s*(?:value\s*=\s*)?['"]([^'"]+)['"])|(?:@\w+\.(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"])/i;
 
 // Fingerprint of a diff that survives copy and paste: trailing spaces and trailing blank lines are ignored. The commit
 // guard computes the same value from `git diff --cached`, so a receipt only unlocks the exact diff that was checked.
@@ -23,11 +23,15 @@ export function diffFingerprint(diff) {
 }
 
 // "GET /v1/customers": method and path, so changing the method of a route counts as removing the old one.
+const CHAINED = /\.route\(\s*['"`]([^'"`]+)['"`]\s*\)\s*\.\s*(get|post|put|patch|delete|all)\b/i;
 export const routePath = (code) => {
+  const c = String(code || '').match(CHAINED);
+  if (c) return `${c[2].toUpperCase()} ${c[1]}`; // app.route('/x').get(...): the method comes after the path
   const m = String(code || '').match(ROUTE);
   if (!m) return null;
-  const method = (m[1] || m[3] || m[5] || 'any').toUpperCase();
-  return `${method} ${m[2] || m[4] || m[6]}`;
+  if (m[1]) return `${m[2].toUpperCase()} ${m[1]}`; // app.route('/x').get(...)
+  const method = (m[3] || m[5] || m[7] || 'any').toUpperCase();
+  return `${method} ${m[4] || m[6] || m[8]}`;
 };
 
 export function parseDiff(diff) {
@@ -111,7 +115,7 @@ function chunks(lines) {
     }
     cur.offsets.push(cur.text.length);
     cur.lines.push(l);
-    cur.text += asCode(l.shown) + ' ';
+    cur.text += asCode(l.shown) + '\u2028';
   }
   if (cur.lines.length) out.push(cur);
   return out;
@@ -131,14 +135,17 @@ export function checkDiff(diff, decisions, ctx = {}) {
         return c.lines[k];
       };
       // No evidence cap here: unchanged context may hold many matches before the changed line that matters.
-      const r = checkText(c.text, decisions, { ...ctx, paths: f.path ? [f.path] : ctx.paths, maxEvidence: 1000 });
+      const r = checkText(c.text, decisions, { ...ctx, paths: f.path ? [f.path] : ctx.paths, maxEvidence: 1000, cueSameLine: true });
       for (const hit of r.conflicts) {
         for (const e of hit.evidence) {
           // A match counts when it touches a changed line; evidence points at the last changed line it touches.
           const first = c.lines.indexOf(lineAt(e.start ?? 0));
           const last = c.lines.indexOf(lineAt(Math.max(0, (e.end ?? e.start ?? 1) - 1)));
+          // ...and the changed line must hold part of the match (not just sit between its parts, like a debug flag).
+          const words = new Set(String(e.trigger || e.quote.match).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+          const holds = (ln) => String(ln.shown).toLowerCase().split(/[^a-z0-9]+/).some((w) => words.has(w));
           let l = null;
-          for (let k = last; k >= first && k >= 0; k--) if (c.lines[k].changed) { l = c.lines[k]; break; }
+          for (let k = last; k >= first && k >= 0; k--) if (c.lines[k].changed && holds(c.lines[k])) { l = c.lines[k]; break; }
           if (!l) continue; // matches entirely on unchanged context are not this change's doing
           const entry = byDecision.get(hit.decision.id) || { decision: hit.decision, evidence: [] };
           if (!entry.evidence.some((x) => x.file === f.path && x.line === l.n && x.kind === kind) && entry.evidence.length < 5) {
@@ -157,11 +164,16 @@ export function checkDiff(diff, decisions, ctx = {}) {
     for (const hk of f.hunks) {
       linesChecked += hk.lines.filter((l) => l.kind !== ' ').length;
       const newSide = hk.lines.filter((l) => l.kind !== '-').map((l) => ({ ...l, changed: l.kind === '+', shown: l.text }));
+      const removedRun = (l) => {
+        // A route call split over lines: join this removed line with the next two removed lines to find it.
+        const idx = hk.lines.indexOf(l);
+        return hk.lines.slice(idx, idx + 3).filter((x) => x.kind === '-').map((x) => x.text.trim()).join(' ');
+      };
       const oldSide = hk.lines
         .filter((l) => l.kind !== '+')
         .map((l) => {
           if (l.kind === ' ') return { ...l, n: l.old, changed: false, shown: l.text };
-          const route = routePath(l.text);
+          const route = routePath(l.text) || (/\b(router|app|api|server)\s*\.\s*(get|post|put|patch|delete|route)\s*\(\s*$/.test(l.text) ? routePath(removedRun(l)) : null);
           if (route && addedRoutes.has(route)) return { ...l, changed: false, shown: l.text }; // route kept: a refactor
           return { ...l, changed: true, shown: route ? `Removed route endpoint ${route}: ${l.text}` : `Removed: ${l.text}` };
         });

@@ -60,6 +60,34 @@ print("yes" if m and re.search(r"\bgit\s+(add|stage|rm|mv)\b", cmd[: m.start()])
 if [[ "$chain_add" == "yes" ]]; then
   deny "Precedent: run git add as its own step, check the staged diff with check-diff, run $0 --mark <receipt>, then commit."
 fi
+has_paths="$(printf '%s' "$input" | python3 -c '
+import json, re, shlex, sys
+cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+m = re.search(r"\bcommit\b(.*?)(?:&&|\|\||;|$)", cmd)
+try:
+    args = shlex.split(m.group(1)) if m else []
+except ValueError:
+    args = []
+takes_value = {"-m", "--message", "-F", "--file", "-C", "-c", "--author", "--date", "-t", "--template", "--fixup", "--squash"}
+skip = False
+paths = False
+for a in args:
+    if skip:
+        skip = False
+        continue
+    if a in takes_value:
+        skip = True
+        continue
+    if a == "--":
+        paths = True
+        break
+    if not a.startswith("-"):
+        paths = True
+        break
+print("yes" if paths else "no")' 2>/dev/null || echo no)"
+if [[ "$has_paths" == "yes" ]]; then
+  deny "Precedent: commit the staged changes, not paths: run git add for those files, check the staged diff with check-diff, run $0 --mark <receipt>, then git commit -m."
+fi
 if [[ "$is_all" == "yes" ]]; then
   deny "Precedent: stage the files with git add instead of committing with -a, check the staged diff with check-diff, run $0 --mark <receipt>, then commit."
 fi

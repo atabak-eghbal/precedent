@@ -118,7 +118,7 @@ export async function relinkSources() {
     if (!page?.id) continue;
     for (const id of p.decisionIds) {
       const d = decisions.find((x) => x.id === id);
-      if (d && (d.source?.id !== page.id || d.source?.url !== page.url)) {
+      if (d?.demo && (d.source?.id !== page.id || d.source?.url !== page.url)) {
         await saveDecisionPatch(id, { source: { ...d.source, kind: 'confluence', id: page.id, url: page.url } });
         linked++;
       }
@@ -165,7 +165,7 @@ export async function setupDemo(opts = {}) {
         state.pages[p.title] = { id: page.id, url: pageUrl(page) };
         for (const id of p.decisionIds) {
           const d = decisions.find((x) => x.id === id);
-          if (d && d.source?.id !== page.id) await saveDecisionPatch(id, { source: { ...d.source, id: page.id, url: pageUrl(page) } });
+          if (d?.demo && d.source?.id !== page.id) await saveDecisionPatch(id, { source: { ...d.source, id: page.id, url: pageUrl(page) } });
         }
       }
       if (!more) {

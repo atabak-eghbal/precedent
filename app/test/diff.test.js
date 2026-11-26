@@ -98,3 +98,14 @@ test('more diff semantics: spans touching a changed line, route methods, removed
   assert.equal(r.verdict, 'conflict');
   assert.equal(r.conflicts[0].evidence[0].line, 7);
 });
+
+test('round 4 diff probes', () => {
+  const chained = `--- a/api.ts\n+++ b/api.ts\n@@ -1 +1 @@\n-app.route('/v1/customers').get(handler);\n+app.route('/v1/customers').post(handler);\n`;
+  assert.equal(checkDiff(chained, SEED_DECISIONS).verdict, 'conflict');
+  const debug = `--- a/c.ts\n+++ b/c.ts\n@@ -1,3 +1,3 @@\n const payload = JSON.stringify(cart);\n-const debug = false;\n+const debug = true;\n localStorage.setItem('cart', payload);\n`;
+  assert.notEqual(checkDiff(debug, SEED_DECISIONS).verdict, 'conflict');
+  const nextLineCue = `--- a/c.ts\n+++ b/c.ts\n@@ -1 +1,3 @@\n+localStorage.setItem('cart', JSON.stringify(cart));\n+backend.sendMetrics();\n`;
+  assert.equal(checkDiff(nextLineCue, SEED_DECISIONS).verdict, 'conflict');
+  const multiline = `--- a/r.ts\n+++ b/r.ts\n@@ -1,4 +1,1 @@\n-router.get(\n-  '/v1/customers',\n-  handler);\n export default router;\n`;
+  assert.equal(checkDiff(multiline, SEED_DECISIONS).verdict, 'conflict');
+});
