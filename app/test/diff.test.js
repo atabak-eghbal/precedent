@@ -17,7 +17,7 @@ const DIFF = `diff --git a/web/src/cart/persist.ts b/web/src/cart/persist.ts
 test('parses added lines with their new line numbers', () => {
   const [f] = parseDiff(DIFF).files;
   assert.equal(f.path, 'web/src/cart/persist.ts');
-  assert.deepEqual(f.added.map((l) => l.n), [11, 12]);
+  assert.deepEqual(f.hunks[0].lines.filter((l) => l.kind === '+').map((l) => l.n), [11, 12]);
 });
 
 test('flags added code with file:line evidence on the code line', () => {
@@ -63,4 +63,24 @@ test('a violation deep in a long file is still found', () => {
   const r = checkDiff(d, SEED_DECISIONS);
   assert.equal(r.verdict, 'conflict');
   assert.equal(r.conflicts[0].evidence[0].line, 6001);
+});
+
+test('a bare route deletion conflicts with the v1 decision; a handler refactor does not', () => {
+  const del = `--- a/api/routes.ts\n+++ b/api/routes.ts\n@@ -10,3 +10,2 @@\n import x from './x';\n-router.get('/v1/customers/search', searchCustomers);\n export default router;\n`;
+  assert.equal(checkDiff(del, SEED_DECISIONS).verdict, 'conflict');
+  const refactor = `--- a/api/routes.ts\n+++ b/api/routes.ts\n@@ -10,2 +10,2 @@\n-app.route('/v1/customers').get(oldHandler);\n+app.route('/v1/customers').get(newHandler);\n`;
+  assert.notEqual(checkDiff(refactor, SEED_DECISIONS).verdict, 'conflict');
+});
+
+test('context lines pair with added lines, but unchanged violations are not blamed', () => {
+  const d = `--- a/web/checkout.ts\n+++ b/web/checkout.ts\n@@ -3,2 +3,3 @@\n   const payload = JSON.stringify(cart);\n+  localStorage.setItem('checkout', payload);\n   return payload;\n`;
+  assert.equal(checkDiff(d, SEED_DECISIONS).verdict, 'conflict');
+  const untouched = `--- a/web/checkout.ts\n+++ b/web/checkout.ts\n@@ -3,2 +3,3 @@\n   localStorage.setItem('cart', JSON.stringify(cart));\n+  const version = 2;\n   return payload;\n`;
+  assert.notEqual(checkDiff(untouched, SEED_DECISIONS).verdict, 'conflict');
+});
+
+test('a single oversized line is still scanned', () => {
+  const line = 'x'.repeat(51000) + ' localStorage.setItem(\'cart\', JSON.stringify(cart));';
+  const d = `--- a/gen.js\n+++ b/gen.js\n@@ -0,0 +1 @@\n+${line}\n`;
+  assert.equal(checkDiff(d, SEED_DECISIONS).verdict, 'conflict');
 });
