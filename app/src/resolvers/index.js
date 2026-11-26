@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
-import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags, pageDecisions } from '../store.js';
+import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags, pageDecisions, removeDemoDecisions } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel, fullReset } from '../triggers.js';
@@ -93,7 +93,7 @@ define('createDecision', async (req) => {
 });
 
 // After a decision changes status, re-check work items that carry a Precedent label so labels never go stale.
-async function relabelRecent(max = 30) {
+async function relabelRecent(max = 50) {
   try {
     const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
@@ -160,6 +160,15 @@ define('resetDemo', async () => {
   const denied = await adminOnly();
   if (denied) return denied;
   return fullReset();
+});
+
+define('removeDemoDecisions', async () => {
+  const denied = await adminOnly();
+  if (denied) return denied;
+  const r = await removeDemoDecisions();
+  await removeDocuments(r.removed);
+  await relabelFlagged();
+  return r;
 });
 
 define('demoState', async () => ({ state: await getDemoState() }));

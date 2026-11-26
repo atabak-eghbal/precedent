@@ -369,3 +369,14 @@ export async function pageDecisions(pageId) {
 export async function clearFlags() {
   for (const k of await keysByPrefix(FLAG_PREFIX)) await kvs.delete(k);
 }
+
+// Deletes the seeded demo decisions (real decisions stay); they are not re-seeded unless the demo set is reset.
+export async function removeDemoDecisions() {
+  const demo = (await listDecisions()).filter((d) => d.demo);
+  for (const d of demo) {
+    await kvs.delete(DEC_PREFIX + d.id);
+    await kvs.delete(FLAG_PREFIX + d.id);
+  }
+  await recordEvent({ type: 'demo-removed', count: demo.length });
+  return { ok: true, removed: demo.map((d) => d.id) };
+}

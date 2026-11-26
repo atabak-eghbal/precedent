@@ -83,6 +83,7 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
           <Stack space="space.050">
             {statusLozenge(d.status)}
             {d.restricted ? <Lozenge appearance="default">restricted source</Lozenge> : null}
+            {d.demo ? <Lozenge appearance="new">demo</Lozenge> : null}
           </Stack>
         ),
       },
@@ -414,6 +415,7 @@ const GettingStarted = () => {
       <Text>1. Open the Demo setup tab and create the demo workspace (one click, about a minute; site admins only).</Text>
       <Text>2. Open PAY-1 in Jira to see a conflict with its evidence, owner and source.</Text>
       <Text>3. In Rovo, pick the Precedent agent and ask what was decided about order status.</Text>
+      <Text>Nine demo decisions for a fictional payments team are installed so you can try this at once. Remove them any time under Demo setup; your own decisions stay.</Text>
     </SectionMessage>
   );
 };
@@ -450,6 +452,19 @@ const DemoTab = ({ reload }) => {
     reload();
   };
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const removeDemo = async () => {
+    if (!confirmRemove) {
+      setConfirmRemove(true);
+      return;
+    }
+    setConfirmRemove(false);
+    setBusy(true);
+    const r = await invoke('removeDemoDecisions');
+    setBusy(false);
+    setRes(r.ok ? null : { problems: r.errors || [r.error] });
+    reload();
+  };
   const reset = async () => {
     if (!confirmReset) {
       setConfirmReset(true);
@@ -479,6 +494,9 @@ const DemoTab = ({ reload }) => {
         <Inline space="space.100">
           <Button appearance="primary" isDisabled={busy || running} onClick={run}>
             {running ? 'Setting up…' : 'Set up demo workspace'}
+          </Button>
+          <Button appearance="subtle" isDisabled={busy} onClick={removeDemo}>
+            {confirmRemove ? 'Click again: remove the demo decisions' : 'Remove demo decisions'}
           </Button>
           <Button appearance="subtle" isDisabled={busy} onClick={reset}>
             {confirmReset ? 'Click again: delete all decisions and restore the demo set' : 'Reset decisions to the demo set'}
