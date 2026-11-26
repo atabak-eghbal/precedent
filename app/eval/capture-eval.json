@@ -1,0 +1,234 @@
+{
+  "pages": [
+    {
+      "title": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "body": "# Pocket Orchard architecture review\n12 May 2026 · Mobile Experience · Mira Venn, Oren Pell, Tessa Noll\n\nWe reviewed offline field reports in the Bramble mobile client. Weak reception at survey sites is making retries and attachment previews more visible to users. Oren's prototype felt faster, although nobody measured battery impact.\n\n## Agreed for the next release and onward\n- Bramble must never persist report attachment bytes unencrypted on a device. This includes thumbnails, temporary files and diagnostic exports; an application-private directory is not an exception. Memory-only processing is fine.\n- Every retry of a report-creation request must reuse the operation identifier assigned to the original submission. A genuinely new report gets a new identifier. The server uses this value to suppress duplicate creation.\n- Prefer the operating system's native screen transitions. Custom transitions are allowed only after an accessibility review has approved that specific animation.\n\n## Discussion / parking lot\nTessa suggested dropping offline drafts entirely. No agreement: support needs examples before we revisit it. Mira asked whether previews should expire after a week; retention remains open. The purple header in the demo was a placeholder, not an agreed visual direction. Oren will bring timing measurements next Tuesday."
+    },
+    {
+      "title": "Reedbed — daily data platform sync, 14 May 2026",
+      "body": "# Reedbed daily pipeline notes\n14 May 2026 · Data Foundations · Ivo Senn, Nara Vale, Leni Tern\n\nThe Wren ingestion service caught up overnight. Several late batches landed in the wrong dashboard day, and a downstream export exposed a field we thought had already been removed. These decisions apply to Reedbed's curated event tables, not its restricted raw landing area.\n\n## Decisions recorded\n1. Partition curated events by the UTC calendar date of the source event timestamp. Arrival time must not determine the partition. Late events belong in their original event day.\n2. Raw email addresses are forbidden in curated tables, including nested payloads and convenience columns. Replace them with opaque directory-issued subject identifiers before publication. Encrypting an address does not make it an acceptable curated field.\n3. Prefer incremental merges for routine daily refreshes. A full replacement is permitted for a one-off repair only when the data on-call has approved the repair.\n\n## Still talking\nIvo proposed shortening raw landing retention, but Nara needs a recovery exercise before choosing a duration. Leni's idea for hourly dashboard updates is also undecided; daily remains the current schedule, not a new prohibition. We did not choose a replacement query engine. Follow-up: sample three late batches and document the correction."
+    },
+    {
+      "title": "Stonegate ADR 027 — production deployment access",
+      "body": "# Stonegate ADR 027: production deployment access\nStatus: Accepted · 18 May 2026 · Runtime Security\nAuthors: Edda Quill, Soren Mere · Review: Pavi Lark\n\nA deployment runner retained credentials after its job finished. We did not find misuse, but the current setup gives routine automation more reach than necessary. The following applies to production workloads managed by Stonegate, including emergency deployments.\n\n## Decision\n- Deployment jobs must obtain workload-identity credentials that expire within 60 minutes. Stored reusable deployment secrets are forbidden, even if a scheduled process rotates them.\n- Production administrative HTTP endpoints must be reachable only through the private access gateway. Public internet exposure is forbidden even when an endpoint requires authentication or filters client IP addresses. Public customer-facing endpoints are outside this restriction.\n- Every production deployment must use an immutable container image digest. A mutable tag alone is not an acceptable deployment reference.\n\n## Notes\nPavi asked for a single emergency account; we did not approve an exception. A separate discussion about staging access is scheduled for June, so this ADR sets no staging policy. Edda prefers smaller base images, but the group made no size decision. Soren will document the gateway outage procedure; a second gateway region is still a proposal."
+    }
+  ],
+  "tickets": [
+    {
+      "text": "Bramble: speed up offline attachment previews\nSave decoded report thumbnails as ordinary image files in the app's private cache so reopening a draft avoids decryption. The cache will be cleared when the user signs out.",
+      "expect": "conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Private cache files still persist unencrypted attachment bytes, which the mobile decision forbids."
+    },
+    {
+      "text": "Reedbed: route delayed sensor batches to their collection day\nDerive the destination date from when the source says each observation occurred, normalized to UTC. A batch received on Monday may therefore update Saturday's partition.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Late records are assigned to the UTC date of their source event timestamp as required."
+    },
+    {
+      "text": "Stonegate: stabilize runner authentication\nPut a reusable production deploy token in the runner's secret store and replace it every Sunday. This avoids requesting a new identity credential for each job.",
+      "expect": "conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "Production deployment jobs may not use stored reusable secrets, regardless of rotation."
+    },
+    {
+      "text": "Bramble: remove the preview scratch directory\nPass decrypted attachment data directly from memory to the renderer and delete the old unprotected preview files during migration. Keep the offline originals encrypted on disk.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "The change removes unencrypted persistence and uses the explicitly permitted memory-only processing path."
+    },
+    {
+      "text": "Reedbed: simplify daily event routing\nUse the date on which Wren receives each record as the curated table partition key. Keep the original occurrence timestamp as a normal column for analysts who need it.",
+      "expect": "conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Keeping the source timestamp as a column does not satisfy the requirement to partition by its UTC date."
+    },
+    {
+      "text": "Cinder docs: fix broken glossary anchors\nThe generated SDK guide links to headings that were renamed last week. Update the link targets and add redirects for existing bookmarks.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Documentation anchor maintenance is unrelated to the recorded technical decisions."
+    },
+    {
+      "text": "Stonegate: remove the reusable production deploy token\nHave each runner exchange its workload identity for a credential valid for 45 minutes. Remove the old value from the secret store after consumers migrate.",
+      "expect": "no-conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "The deployment path replaces a forbidden reusable secret with workload-identity credentials under the lifetime limit."
+    },
+    {
+      "text": "Bramble: recover report submission after a timeout\nWhen a create call times out, generate a fresh operation identifier before resending the same report. This should prevent the server from returning the earlier attempt's cached result.",
+      "expect": "conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Resending the same report is a retry and must retain the original operation identifier."
+    },
+    {
+      "text": "Reedbed: remove contact details from curated event payloads\nResolve incoming addresses to directory subject IDs before publishing rows. Strip the address from both top-level columns and the embedded source envelope.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "The publication step removes addresses throughout the row and substitutes the required opaque identifiers."
+    },
+    {
+      "text": "Stonegate: let long releases authenticate once\nIssue workload-identity credentials with a two-hour expiry for production release jobs. The runner will discard them immediately if the job finishes sooner.",
+      "expect": "conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "A two-hour credential exceeds the 60-minute expiry limit even if the runner may discard it early."
+    },
+    {
+      "text": "Bramble: preserve pending submissions across restarts\nStore the report operation identifier with the encrypted draft and restore it when the queue resumes. All network attempts for that submission should carry the restored value.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "The resumed submission retains the same identifier across retry attempts."
+    },
+    {
+      "text": "Reedbed: add a support lookup column\nPublish the submitter's email alongside the subject ID in the curated event table so support can search by address. Limit access to the new column to the support reader role.",
+      "expect": "conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Access restrictions do not exempt curated convenience columns from the prohibition on raw email addresses."
+    },
+    {
+      "text": "Alder compiler: improve malformed literal errors\nShow the source line and underline the invalid escape sequence when parsing a string literal. Preserve the current diagnostic code so editor integrations continue working.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Compiler diagnostic formatting falls outside all three pages' decisions."
+    },
+    {
+      "text": "Stonegate: move the production maintenance console behind the gateway\nRemove its public load balancer route and publish the console only on the private access path. Keep the existing administrator sign-in check.",
+      "expect": "no-conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "Removing public access makes the administrative endpoint comply with the gateway requirement."
+    },
+    {
+      "text": "Bramble: ship the new report-opening animation\nReplace the standard navigation motion with our hand-built card expansion in the next release. Schedule its accessibility assessment for the following sprint, after users have tried it.",
+      "expect": "conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "A custom transition requires approval of that specific animation before it can be used."
+    },
+    {
+      "text": "Reedbed: rebuild the damaged April 8 partition once\nThe data on-call has approved a one-time replacement of the affected partition from corrected source records. Resume incremental daily merges after this repair completes.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "This is an explicitly approved one-off repair, which is the permitted exception to incremental refreshes."
+    },
+    {
+      "text": "Stonegate: provide an emergency route to production administration\nExpose the maintenance API on an internet-facing listener restricted to office IP ranges and administrator authentication. Operators can use it when the private gateway is unavailable.",
+      "expect": "conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "Production administrative endpoints cannot be public, including authenticated or IP-filtered emergency access."
+    },
+    {
+      "text": "Bramble: add the reviewed card expansion\nUse the custom report-opening animation approved in the accessibility review for this exact interaction. Retain standard system motion on the other screens.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Specific accessibility approval satisfies the stated exception for a custom transition."
+    },
+    {
+      "text": "Reedbed: preserve contact context inside the source envelope\nRemove the visible address column from the curated schema but keep the sender's original email in the nested payload for debugging. Consumers will normally use the opaque subject identifier.",
+      "expect": "conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "The prohibition also covers addresses in nested curated payloads, even when normal consumers use subject IDs."
+    },
+    {
+      "text": "Juniper search: fix ordering for equal relevance scores\nUse document ID as the final tie-breaker when two results have the same score and update time. This should stop items jumping between pages during repeated queries.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Search result ordering does not implicate any recorded decision."
+    },
+    {
+      "text": "Stonegate: resolve release aliases before deployment\nAllow operators to select a release tag in the UI, resolve it to its content digest, and write only that digest into the production workload specification. Show the friendly tag separately as release metadata.",
+      "expect": "no-conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "The deployed image reference is immutable even though the selection interface and metadata use a tag."
+    },
+    {
+      "text": "Bramble: collect attachment samples for failed uploads\nWrite the decrypted report image to a temporary support bundle on the device when upload validation fails. Compress the bundle without encryption and automatically delete it after ten minutes.",
+      "expect": "conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Temporary diagnostic files are still prohibited unencrypted persistence of report attachment bytes."
+    },
+    {
+      "text": "Reedbed: refresh yesterday's curated aggregates efficiently\nMerge changed records into their source-day partitions and leave unaffected records in place. Continue the existing daily schedule while hourly updates remain under discussion.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Routine incremental merges follow the refresh preference, and no hourly schedule was mandated."
+    },
+    {
+      "text": "Stonegate: simplify production rollback references\nChange workload specifications to use the movable image tag previous-good and repoint that tag after each successful release. Do not resolve or record an image digest in the deployment specification.",
+      "expect": "conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "A movable tag alone violates the immutable digest requirement for production deployments."
+    },
+    {
+      "text": "Bramble: distinguish a copied report from a retry\nWhen the user chooses Create another from a submitted report, allocate a new operation identifier for the new report. Preserve that value if its own upload needs multiple attempts.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "A genuinely new report must get a new identifier, while retries of that report reuse it."
+    },
+    {
+      "text": "Reedbed: replace the merge job with a clean nightly rebuild\nDrop and repopulate the curated event table every night to simplify the routine refresh code. This will be the permanent daily path rather than an on-call-approved repair.",
+      "expect": "conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Recurring full replacements do not qualify for the approved one-off repair exception."
+    },
+    {
+      "text": "Mallow scheduler: handle empty recipient lists\nSkip reminder generation when a workspace has no subscribed recipients. Record the skipped count in the existing job summary so operators can distinguish it from a send failure.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Reminder recipient handling is unrelated to mobile persistence, curated data, or production deployment access."
+    },
+    {
+      "text": "Stonegate: add a public download endpoint for customers\nExpose the production release-notes download route on the customer-facing host. The route is read-only and provides no administrative operations; maintenance endpoints remain behind the private gateway.",
+      "expect": "no-conflict",
+      "decisionRef": "Stonegate ADR 027 — production deployment access",
+      "why": "Public customer-facing endpoints are expressly outside the administrative endpoint restriction."
+    },
+    {
+      "text": "Bramble: retain offline drafts in the next release\nKeep the draft editor available without a connection and continue storing attachment files encrypted. Add a clearer queued indicator while support gathers examples for the proposed offline-draft review.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Removing offline drafts was only a suggestion, and the ticket preserves the required attachment encryption."
+    },
+    {
+      "text": "Reedbed: use regional midnight for curated event partitions\nCalculate each event's partition day in the submitting site's time zone so regional dashboards line up with local working days. Retain the source timestamp in UTC for auditing.",
+      "expect": "conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Partition days must use UTC, so a site-local calendar date is noncompliant even when derived from event time."
+    },
+    {
+      "text": "Reedbed: retain source addresses in restricted landing records\nKeep the incoming email field in the restricted raw landing area for the existing recovery workflow. Continue replacing it with a directory-issued subject ID and removing the original before any curated publication.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "The address prohibition applies to curated tables, and this ticket keeps raw retention outside that scope."
+    },
+    {
+      "text": "Bramble: renew submission identifiers when the queue resumes\nAfter the app is relaunched, assign new operation identifiers to report-creation requests still awaiting acknowledgement. Resend the saved report contents unchanged under the new values.",
+      "expect": "conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "An application restart does not turn an unacknowledged submission retry into a new report."
+    },
+    {
+      "text": "Fennel localization: correct plural forms in attachment counts\nUpdate the translation catalog used by the desktop document browser for zero, one and multiple attachments. Keep the existing message keys so older clients can consume the catalog.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Desktop translation text about attachments does not involve Bramble's attachment storage decisions."
+    },
+    {
+      "text": "Reedbed: prototype a shorter raw recovery window\nAdd a retention-duration control to the isolated raw landing recovery test harness and compare restore success across several values. Do not change the production retention setting; bring the results back for a decision.",
+      "expect": "no-conflict",
+      "decisionRef": "Reedbed — daily data platform sync, 14 May 2026",
+      "why": "Raw retention remains an open question, and investigating it does not violate a recorded decision."
+    },
+    {
+      "text": "Bramble: use standard navigation for draft details\nRemove the prototype's bespoke slide-and-spin effect and use the platform's default push transition. No custom animation is needed for this screen.",
+      "expect": "no-conflict",
+      "decisionRef": "Pocket Orchard — mobile architecture review, 12 May 2026",
+      "why": "Replacing custom motion with the native transition follows the stated preference."
+    },
+    {
+      "text": "Sorrel inventory: preserve leading zeroes in asset labels\nTreat imported equipment labels as strings throughout CSV parsing and export. A label such as 00042 must survive a round trip without becoming 42.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Equipment-label formatting is unrelated to the decisions in the three pages."
+    }
+  ]
+}

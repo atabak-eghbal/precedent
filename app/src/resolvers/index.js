@@ -6,7 +6,7 @@ import { getDemoState, setupDemo } from '../demo.js';
 import { checkAndLabel, fullReset } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDocuments } from '../connector.js';
 import api, { route } from '@forge/api';
-import { checkMyWork, checkMyTeam } from '../graph.js';
+import { checkMyWork, checkMyTeam, teammateIds } from '../graph.js';
 import { previewRule } from '../preview.js';
 import { visibleDecisions, redact, withoutRuleText } from '../visibility.js';
 
@@ -200,6 +200,30 @@ define('setupDemo', async (req) => {
   if (denied) return denied;
   const r = await setupDemo({ mode: 'app', projectKey: req.payload?.projectKey, accountId: req.context.accountId, budgetMs: 15000 });
   if (!r.more && r.ok) {
+    // Spread three demo conflicts across teammates found in Teamwork Graph, so "My team" shows the team picture.
+    try {
+      // People only: skip bot and integration accounts the team may contain.
+      const mates = [];
+      for (const id of await teammateIds(req.context.accountId, 8)) {
+        const u = await api.asApp().requestJira(route`/rest/api/3/user?accountId=${id}`);
+        const user = u.ok ? await u.json() : null;
+        if (user?.accountType === 'atlassian' && user.active !== false && !/bot|automation|integration|service/i.test(user.displayName || '')) mates.push(id);
+        if (mates.length >= 3) break;
+      }
+      const refs = ['retry', 'logging', 'wizard'];
+      for (let i = 0; i < refs.length && mates.length; i++) {
+        const w = r.state.workItems?.[refs[i]];
+        if (!w) continue;
+        const res = await api.asApp().requestJira(route`/rest/api/3/issue/${w.key}/assignee`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: mates[i % mates.length] }),
+        });
+        r.log = [...(r.log || []), res.ok ? `Assigned ${w.key} to a teammate` : `Could not assign ${w.key} to a teammate (HTTP ${res.status})`];
+      }
+    } catch (e) {
+      console.error('teammate assignment failed', String(e));
+    }
     for (const w of Object.values(r.state.workItems || {})) {
       try {
         await checkAndLabel(w.key);

@@ -113,11 +113,19 @@ async function userTeams(accountId, trace) {
   let data;
   try {
     data = await graphQuery(USER_TEAMS, { userId }, 'precedent_userTeams');
+    // The graph can briefly answer with no teams while it re-indexes (e.g. right after assignments change): retry once.
+    if (!(data?.atlassianUserInTeams?.edges || []).length) {
+      await new Promise((r) => setTimeout(r, 800));
+      data = await graphQuery(USER_TEAMS, { userId }, 'precedent_userTeams');
+      trace.push('teams: retried once after an empty answer');
+    }
   } catch (e) {
     trace.push(`teams with names failed: ${String(e.message).slice(0, 160)}`);
     data = await graphQuery(USER_TEAMS_BARE, { userId }, 'precedent_userTeamsBare');
   }
-  return (data?.atlassianUserInTeams?.edges || []).map((e) => e?.node).filter((n) => n?.id).map((n) => ({ id: n.id, name: n.displayName || null }));
+  const edges = data?.atlassianUserInTeams?.edges || [];
+  trace.push(`team edges: ${edges.length}, with node: ${edges.filter((e) => e?.node).length}, typed: ${edges.filter((e) => e?.node?.id).length}, types: ${[...new Set(edges.map((e) => e?.node?.__typename))].join('/')}`);
+  return edges.map((e) => e?.node).filter((n) => n?.id).map((n) => ({ id: n.id, name: n.displayName || null }));
 }
 
 async function teamMembers(teamAri) {
@@ -138,6 +146,16 @@ async function linkedPullRequests(cloudId, issueId) {
   }
 }
 
+// Teammates of the user, from Teamwork Graph (first team with other members). Used by demo setup to spread demo work.
+export async function teammateIds(accountId, max = 3) {
+  const trace = [];
+  for (const t of (await userTeams(accountId, trace)).slice(0, 3)) {
+    const ids = (await teamMembers(t.id).catch(() => [])).filter((id) => id !== accountId);
+    if (ids.length) return ids.slice(0, max);
+  }
+  return [];
+}
+
 export async function checkMyTeam(accountId, cloudId) {
   if (!accountId) return { error: 'No user context.' };
   const trace = [];
@@ -152,14 +170,21 @@ export async function checkMyTeam(accountId, cloudId) {
       t.members = ids.length;
       for (const id of ids) members.set(id, [...(members.get(id) || []), t.name || 'team']);
     }
+    if (!members.has(accountId)) members.set(accountId, ['you']); // always include the person asking
     trace.push(`members: ${members.size}`);
     const issueIds = new Set();
     let workFailures = 0;
     const checkedMembers = [...members.keys()].slice(0, 40);
+    const perMember = [];
     for (const id of checkedMembers) {
-      for (const iid of await assignedWorkItemIds(id, cloudId, 25).catch(() => (workFailures++, []))) issueIds.add(iid);
+      const got = await assignedWorkItemIds(id, cloudId, 25).catch((e) => (workFailures++, perMember.push(`fail:${String(e.message).slice(0, 80)}`), null));
+      if (got) {
+        perMember.push(got.length);
+        for (const iid of got) issueIds.add(iid);
+      }
       if (issueIds.size >= 150) break;
     }
+    trace.push(`per member: ${perMember.join(',')}`);
     trace.push(`work items: ${issueIds.size}`);
     const ids = [...issueIds];
     const issues = [];
