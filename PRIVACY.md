@@ -34,4 +34,4 @@ Uninstalling the app removes its Forge storage. Site admins can also delete deci
 remove the Teamwork Graph connection in admin.atlassian.com.
 
 ## Contact
-[support contact]
+Questions or requests: https://github.com/atabak-eghbal/precedent/issues
