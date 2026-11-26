@@ -88,6 +88,10 @@ flowchart LR
 
 ## Quick start (about 5 minutes)
 
+**60-second path:** install, open **Apps > Decision Register > Demo setup**, click **Set up demo workspace**, then open
+`PAY-1`: the sidebar says *conflict · DEC-3*, and the Precedent panel shows the quoted evidence, the owner and the
+source page. Everything below adds Rovo, Confluence, Teamwork Graph and MCP.
+
 Requirements: a Jira + Confluence Cloud site where you are an admin (a free Atlassian developer site works), with Rovo
 enabled.
 
@@ -108,7 +112,7 @@ enabled.
    Search within minutes: search *"can we store the cart in the browser"* and Rovo answers from DEC-3.
 6. **Optional, MCP from Claude Code**: in the same Connected apps page enable **Expose tools to MCP-compatible apps**
    on every installation, then
-   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<app-id>`, run `/mcp`, sign in,
+   `claude mcp add --transport http precedent https://mcp.atlassian.com/forge/a98d10aa-4faa-4e3b-bd4a-7ead76e292bc`, run `/mcp`, sign in,
    and ask Claude Code to implement `PAY-1`.
 
 ## Evaluation
