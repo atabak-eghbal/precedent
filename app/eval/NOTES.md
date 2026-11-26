@@ -49,3 +49,14 @@ Why recall is low (rule quality, not extraction): agent-written triggers require
 ("operation identifier", "gateway", "60 minutes"); synonym lists were narrow; numeric thresholds ("two-hour expiry"
 vs "within 60 minutes") are beyond lexical matching; two misses are violations of "prefer" rules, which by design are
 reported as deviations, not conflicts. This set is now used; the follow-up is measured on a new blind set.
+
+## Capture eval, blind run 2 (Nov 26, 2026): new pages, new teams, improved rule-writing guidance
+
+eval/capture-eval-2.json (frozen before the run; independent author; API, web performance and database teams; 36
+tickets, 14 conflicts). The agent ran with the new guidance (two-group triggers, broad paraphrases, specific cues,
+three violating self-tests) and captured all 9 decisions; Rovo-recorded decisions were active (detection fix verified).
+Result counting conflicts and prefer-rule deviations: precision 0.56, recall 0.71 (TP 10, FP 8, FN 4, TN 14);
+conflicts only: precision 0.53, recall 0.64. Raw rows: eval/results-capture-eval-2.json.
+All 8 false positives come from "require" rules (they flag any mention of the topic that lacks the required phrase,
+e.g. every migration or index ticket against "set lock_timeout"); require rules also give 6 of the 10 true positives.
+Next: separate "applies to" topics (reminder) from explicit violations (conflict) for require rules.

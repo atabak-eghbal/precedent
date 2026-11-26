@@ -1,0 +1,386 @@
+{
+ "tp": 10,
+ "fp": 8,
+ "fn": 4,
+ "tn": 14,
+ "precision": 0.5555555555555556,
+ "recall": 0.7142857142857143,
+ "rows": [
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-19"
+   ],
+   "text": "Add page-number navigation to the new public folder listing\nExpose pageNumber and pageSize on the new Larch endpoint so partner clients can jump directly to page 12. Keep the existing cursor option available for clients that want sequential reads.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-22"
+   ],
+   "text": "Remove remote typeface fallback from the workspace\nThe signed-in Wren stylesheet still points to an external font host when the primary face fails. Package the fallback font with the application and serve it through the same origin.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Fail quickly when the Alder rename migration meets a busy table\nSet the migration connection's lock_timeout to 1500ms before running the column rename. Surface a failed attempt to the operator instead of waiting for the other transaction to finish.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-22"
+   ],
+   "text": "Load the workspace font from a hosted typography service\nFor production Wren sessions, replace the bundled font URLs with the external provider's stylesheet and font endpoints. This lets designers publish weight corrections without an application release.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Make misspelled profile fields visible to partners\nOn the new Larch profile update endpoint, return a validation failure when a body contains an undeclared property. Include the offending property name so clients can correct their requests.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Update onboarding workshop room details\nThe engineering induction ticket template still lists the old room and video link. Replace both with the details from the facilities booking.",
+   "ref": null
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Give the production schema patch more time to acquire its lock\nSet lock_timeout to 15 seconds for the Alder migration that adds the workspace status column. The current short wait causes failures when reporting transactions overlap the release.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Animate the workspace splitter during pointer drag\nUse a JavaScript animation loop to position the splitter preview from pointer coordinates and measured pane widths. This interaction runs only while a user drags the divider.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Tolerate surplus keys in the new public document create request\nPartners sometimes send client bookkeeping attributes with document data. Accept the request and discard any properties absent from the Larch schema so those integrations keep working.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Add a workspace lookup index without blocking writes\nThe existing Alder document table has 8.4 million rows. Build its new workspace_id index with CREATE INDEX CONCURRENTLY using the nontransactional migration path and a one-second lock timeout.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-21"
+   ],
+   "text": "Keep the small collection export in one request\nThe new public Larch export endpoint will enforce a maximum of exactly 10,000 records and return the generated file directly. Larger requests will be rejected until job submission is implemented.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Install the support widget before workspace parsing continues\nPut the third-party help widget script in the production Wren document head as an ordinary script tag without defer or async. The vendor says waiting for it is necessary to register the launcher early.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Retain audit rows when removing an Alder workspace\nReplace the audit foreign key's cascading action with a nullable association and clear that association during workspace deletion. Keep every audit entry and its recorded workspace label intact.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Use a regular index build during Sunday's quiet period\nAdd a search lookup index to the existing 3.2-million-row Alder artifact table using plain CREATE INDEX. Keep the migration lock timeout at two seconds; the approved maintenance window should make concurrent construction unnecessary.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Fade toolbar focus rings with stylesheet transitions\nImplement Wren's keyboard-focus and hover color changes in CSS. Remove the per-frame JavaScript callback currently used for those simple appearance effects.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-21"
+   ],
+   "text": "Move the large public export to a job workflow\nFor the new Larch endpoint's 60,000-record export, return an accepted response containing an export handle. Partners can check completion and download the result in subsequent requests.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Stream the full directory export on the initiating connection\nThe new public Larch route should write all 45,000 directory records directly into its HTTP response as they become available. Avoid returning a job handle so the partner needs only one request.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Index the production locale lookup table\nAdd a regular index to the existing Alder locale table, which has 800 rows. Set the migration session's lock timeout to one second before issuing the DDL.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Defer the workspace survey integration\nKeep the external survey script in the initial production Wren HTML, but add defer and initialize it after document parsing. Verify that its launcher still appears after navigation becomes usable.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Clean up audit history as part of workspace removal\nExtend the Alder application deletion worker to delete all audit entries belonging to the workspace before deleting the workspace itself. Keep the foreign key restrictive; the worker will handle ordering explicitly.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Allow five-second waits in the analyst query console\nSet lock_timeout to five seconds on Alder's read-only analytical query connections so a brief lock does not immediately fail a report. Leave all schema migration connections on their existing one-second setting.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Remove offset input from the unreleased public asset list\nReplace startAt with an opaque continuation token before the new Larch endpoint launches. Return a next-token value that clients can send back without decoding it.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-24"
+   ],
+   "text": "Drive button rollover colors through requestAnimationFrame\nFor the signed-in Wren toolbar, interpolate each button's background color in JavaScript on hover and keyboard focus. These are simple color fades with no gesture input or layout measurements; use the animation helper instead of CSS transitions.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Increase the workspace entry bundle to 205 KB for the editor upgrade\nThe replacement editor pushes Wren's initial bundle above the 180 KB figure discussed in the loading meeting. Record the measured load time with the upgrade for the next budget discussion.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Let the production enum migration wait until the database is ready\nSet lock_timeout to zero on the Alder migration session before altering the enum. An unlimited wait should let the release finish eventually without operator retries.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Add a documented optional display label to public workspace updates\nExtend the new Larch endpoint's request schema with displayLabel and accept requests that include it. Continue returning a validation error for properties that are not declared in the schema.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Repair the broken link in the developer handbook\nThe section on booking a test device links to an archived request form. Point it at the current equipment request page and update the visible link text.",
+   "ref": null
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-20"
+   ],
+   "text": "Discard unknown update attributes after parsing\nIn the new public Larch folder update handler, deserialize only recognized fields and return success even when additional keys were supplied. Log the discarded keys for later client outreach instead of rejecting the update.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Try a hosted font on the public documentation site\nUse an external typography provider for the public Wren documentation landing page. This change is limited to the documentation site's deployment and does not alter the authenticated application.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-23"
+   ],
+   "text": "Keep the tiny feedback script synchronous\nAdd the third-party feedback vendor's 2 KB script to the initial production Wren HTML without deferred execution. Its small size should make the parser pause negligible.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Set public export result expiry to three days\nImplement three-day result retention for the new Larch export jobs and expose the expiry timestamp to clients. The current sandbox keeps results for seven days, but this ticket changes the new endpoint's lifecycle behavior.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-25"
+   ],
+   "text": "Rename the workspace index to match the draft convention\nRename an existing Alder index without rebuilding it, using a migration connection with a two-second lock timeout. Use the name suggested in the schema review follow-up.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-27"
+   ],
+   "text": "Remove orphaned audit entries through a workspace-delete trigger\nAdd an Alder trigger that deletes a workspace's audit rows whenever its workspace record is removed. This will avoid leaving historical rows after the workspace is gone.",
+   "ref": "Database Stewardship \u2014 ADR 27: Alder production schema changes"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Add numeric paging to the internal repair console endpoint\nThe Larch maintenance-only endpoint needs offset and limit inputs so operators can revisit a specific slice of repair candidates. It is not exposed as a public endpoint and will remain exclusive to internal maintenance tools.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-21"
+   ],
+   "text": "Finish the 10,001-row public export inline\nFor the new Larch roster export, allow a request containing exactly 10,001 records to return the completed file on the same connection. This is only one row above the small-export cutoff, so skip creating a background job.",
+   "ref": "API Foundations \u2014 Larch public API review, 12 November 2026"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Swap the workspace icon package\nReplace Wren's current icon dependency with a smaller set and preserve the existing accessible labels. Use bundled SVG assets; no fonts or external scripts are introduced.",
+   "ref": "Web Experience \u2014 Wren workspace loading and interaction notes"
+  }
+ ],
+ "captured": {
+  "DEC-19": {
+   "id": "DEC-19",
+   "title": "Opaque cursors for collection pagination",
+   "status": "active",
+   "source": "API Foundations \u2014 Larch public API review, 12 November 2026",
+   "triggers": [
+    "page|offset|skip|limit|start|index + number|numeric|integer|count|value|parameter|control"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-20": {
+   "id": "DEC-20",
+   "title": "Reject unrecognized properties in requests",
+   "status": "active",
+   "source": "API Foundations \u2014 Larch public API review, 12 November 2026",
+   "triggers": [
+    "ignore|drop|skip|silent|silently|omit|discard + unknown|unrecognized|extra|misspelled|additional|unexpected + property|field|attribute|key|param"
+   ],
+   "exceptions": [],
+   "ruleKind": "forbid"
+  },
+  "DEC-21": {
+   "id": "DEC-21",
+   "title": "Background jobs for large exports",
+   "status": "active",
+   "source": "API Foundations \u2014 Larch public API review, 12 November 2026",
+   "triggers": [
+    "export|download|report|csv|json|file|data + large|big|massive|10000|records|rows|size|volume"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-22": {
+   "id": "DEC-22",
+   "title": "Self-host font files",
+   "status": "active",
+   "source": "Web Experience \u2014 Wren workspace loading and interaction notes",
+   "triggers": [
+    "font|typeface|webfont + external|provider|google|adobe|cdn|remote|fallback"
+   ],
+   "exceptions": [
+    "own origin",
+    "application origin",
+    "self-hosted",
+    "hosted locally",
+    "hosted on our own origin"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-23": {
+   "id": "DEC-23",
+   "title": "Defer third-party scripts",
+   "status": "active",
+   "source": "Web Experience \u2014 Wren workspace loading and interaction notes",
+   "triggers": [
+    "script|tag|vendor|third-party + blocking|parser-blocking|synchronous|initial document"
+   ],
+   "exceptions": [
+    "defer",
+    "deferred",
+    "async",
+    "non-blocking"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-24": {
+   "id": "DEC-24",
+   "title": "Prefer CSS for simple interactions",
+   "status": "active",
+   "source": "Web Experience \u2014 Wren workspace loading and interaction notes",
+   "triggers": [
+    "hover|focus|keyboard-focus + javascript|js|animation loop|requestAnimationFrame"
+   ],
+   "exceptions": [
+    "CSS transition",
+    "CSS animation",
+    "gesture-driven",
+    "computed geometry"
+   ],
+   "ruleKind": "prefer"
+  },
+  "DEC-25": {
+   "id": "DEC-25",
+   "title": "Set lock_timeout for schema migrations",
+   "status": "active",
+   "source": "Database Stewardship \u2014 ADR 27: Alder production schema changes",
+   "triggers": [
+    "migration|schema change|alter table|drop table|create index|add column|drop column"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-26": {
+   "id": "DEC-26",
+   "title": "Use CREATE INDEX CONCURRENTLY for large tables",
+   "status": "active",
+   "source": "Database Stewardship \u2014 ADR 27: Alder production schema changes",
+   "triggers": [
+    "create index|add index|new index|indexing + audit|events|large table|existing table"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-27": {
+   "id": "DEC-27",
+   "title": "No cascading deletion of audit entries",
+   "status": "active",
+   "source": "Database Stewardship \u2014 ADR 27: Alder production schema changes",
+   "triggers": [
+    "cascade|cascading|delete|remove|cleanup + audit|history|audit entries|audit logs"
+   ],
+   "exceptions": [
+    "preserve",
+    "keep",
+    "retain",
+    "audit history",
+    "audit entries",
+    "audit logs"
+   ],
+   "ruleKind": "forbid"
+  }
+ }
+}
