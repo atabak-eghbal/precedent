@@ -61,7 +61,11 @@ define('askOwner', async (req) => {
     ? [{ type: 'mention', attrs: { id: d.owner.accountId } }]
     : [{ type: 'text', text: d.owner?.displayName || 'Decision owner', marks: [{ type: 'strong' }] }];
   const res = await addComment(key, [
-    [...mention, { type: 'text', text: `: this work item may go against ${d.id} "${d.title}". Should it proceed, change approach, or should ${d.id} be superseded?` }],
+    [
+      ...mention,
+      { type: 'text', text: d.owner?.demoRouted ? ` (standing in for demo owner ${d.owner.displayName})` : '' },
+      { type: 'text', text: `: this work item may go against ${d.id} "${d.title}". Should it proceed, change approach, or should ${d.id} be superseded?` },
+    ].filter((n) => n.type !== 'text' || n.text),
     [{ type: 'text', text: `Decision: ${d.statement}`, marks: [{ type: 'em' }] }],
     [{ type: 'text', text: 'Posted by Precedent.' }],
   ]);

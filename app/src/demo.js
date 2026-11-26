@@ -93,6 +93,21 @@ async function taskTypeId(api, projectKey) {
 }
 
 // Links demo decisions to the source pages demo setup created (also after a reset re-seeds the decisions).
+// Demo owners are fictional people; their "Ask owner" mentions go to the admin who set up the demo, so the
+// notification really arrives. Only seeded demo decisions without a real owner account are changed.
+export async function routeDemoOwners(accountId) {
+  if (!accountId) return { routed: 0 };
+  const state = (await getDemoState()) || {};
+  let routed = 0;
+  for (const d of await listDecisions()) {
+    if (!d.demo || d.owner?.accountId) continue;
+    await saveDecisionPatch(d.id, { owner: { ...d.owner, accountId, demoRouted: true } });
+    routed++;
+  }
+  await kvs.set(DEMO_KEY, { ...state, ownerAccountId: accountId });
+  return { routed };
+}
+
 export async function relinkSources() {
   const state = await getDemoState();
   if (!state?.pages) return { linked: 0 };
@@ -153,6 +168,7 @@ export async function setupDemo(opts = {}) {
       if (!more) {
         await kvs.set(DEMO_KEY, state);
         await relinkSources();
+        if (opts.accountId) await routeDemoOwners(opts.accountId);
       }
       if (!more && !state.pages[CAPTURE_PAGE.title]?.id) {
         const cap = await ensurePage(api, space.id, CAPTURE_PAGE, log);
