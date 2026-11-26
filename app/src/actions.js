@@ -1,6 +1,6 @@
 // Rovo actions. The same functions are exposed to external AI clients through the rovo:mcp module.
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
-import { checkDiff } from './domain/diff.js';
+import { checkDiff, diffFingerprint } from './domain/diff.js';
 import { listDecisions, getDecision, createDecision, recordEvent, textHash } from './store.js';
 import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount } from './atlassian.js';
 import { syncOne } from './connector.js';
@@ -79,6 +79,8 @@ export async function checkDiffAction(payload, context) {
     compliant: r.compliant.map((d) => ({ id: d.id, title: d.title })),
     filesChecked: r.filesChecked,
     linesChecked: r.linesChecked,
+    // The commit guard accepts this receipt only for the exact staged diff, and never for a conflict.
+    receipt: `${diffFingerprint(diff)}:${r.verdict}`,
     truncated: r.truncated ? 'The diff was longer than 400,000 characters; only the first part was checked. Check large changes file by file.' : undefined,
     guidance: first || intentFirst
       ? 'Do not commit this change. Rewrite the flagged lines to comply with the decision, or ask its owner to supersede it. Cite the decision id and file:line.'

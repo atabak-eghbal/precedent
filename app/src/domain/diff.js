@@ -4,6 +4,15 @@
 // long files are checked in chunks, and evidence points at file:line.
 import { checkText } from './matcher.js';
 import { MAX_TEXT } from './text.js';
+import { createHash } from 'crypto';
+
+// Fingerprint of a diff that survives copy and paste: trailing spaces and trailing blank lines are ignored. The commit
+// guard computes the same value from `git diff --cached`, so a receipt only unlocks the exact diff that was checked.
+export function diffFingerprint(diff) {
+  const lines = String(diff || '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[ \t]+$/, ''));
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
 
 export const MAX_DIFF = 400000;
 const CHUNK = MAX_TEXT - 1000;

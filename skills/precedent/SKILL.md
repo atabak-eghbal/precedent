@@ -25,8 +25,8 @@ already ruled out.
        "hooks": [ { "type": "command", "command": "skills/precedent/hooks/commit-guard.sh" } ] } ] } }
    ```
 
-   `git commit` is then blocked until the staged diff has been checked with `check-diff`; any later change to the
-   staged files needs a new check.
+   `git commit` (including `git -C dir commit` and similar) is then blocked until the staged diff has been checked
+   with `check-diff`; any later change to the staged files needs a new check.
 
 ## When to use
 
@@ -46,8 +46,9 @@ frontend frameworks, or anything architectural. Also when the user asks "are we 
    - `clear`: proceed.
 4. Before committing, call `check-diff` with `diff` set to the output of `git diff --cached` and `intent` set to the
    commit message. It checks only the lines you added, file by file, and reports conflicts as `file:line`. On a
-   conflict, fix those lines or stop and tell the user; otherwise commit (with the hook installed, run
-   `hooks/commit-guard.sh --mark` first).
+   conflict, fix those lines or stop and tell the user; otherwise commit. With the hook installed, first run
+   `hooks/commit-guard.sh --mark <receipt>` with the `receipt` from check-diff: it is accepted only for the exact
+   staged diff that was checked, and never for a conflict.
 5. When the user and the owner agree to change a past decision, record the new one with `record-decision`
    (with `supersedes` set to the old id) instead of silently diverging.
 
