@@ -207,3 +207,12 @@ test('round 5 prose probes', () => {
   assert.deepEqual(verdictOf('Log email and not passwords.').ids, ['DEC-5']);
   assert.deepEqual(verdictOf('Keep the JWT in localStorage until the backend is ready.').ids, ['DEC-3']);
 });
+
+test('"applies to" topics give a reminder, explicit violations a conflict', () => {
+  const rule = [{ id: 'DEC-90', title: 'Set lock_timeout', statement: 'Migrations set lock_timeout of at most two seconds.', ruleKind: 'require', status: 'active',
+    triggers: ['without|skip|no|disable + lock timeout|lock_timeout'], topics: ['migration|schema change|alter table|index + table|column'], exceptions: [] }];
+  const reminder = checkText('Add a migration that renames a column on the documents table', rule);
+  assert.equal(reminder.verdict, 'related');
+  assert.equal(reminder.related[0].reminder, true);
+  assert.equal(checkText('Run the schema change without a lock timeout on the documents table', rule).verdict, 'conflict');
+});

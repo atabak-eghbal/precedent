@@ -214,7 +214,7 @@ const RULES = [
 ];
 
 const RecordTab = ({ decisions, reload }) => {
-  const empty = { title: '', statement: '', rationale: '', ruleKind: 'forbid', subject: '', triggers: '', exceptions: '', ownerName: '', ownerAccountId: '', sourceTitle: '', supersedes: '' };
+  const empty = { title: '', statement: '', rationale: '', ruleKind: 'forbid', subject: '', triggers: '', topics: '', exceptions: '', ownerName: '', ownerAccountId: '', sourceTitle: '', supersedes: '' };
   const [f, setF] = useState(empty);
   const [formKey, setFormKey] = useState(0);
   const [res, setRes] = useState(null);
@@ -250,6 +250,7 @@ const RecordTab = ({ decisions, reload }) => {
         <Text>
           <Em>Comma separated. a|b matches any of them; a|b + c|d needs one of each, close together.</Em>
         </Text>
+        {field('topics', 'Applies to (optional)', 'Where the decision applies, e.g. migration|schema change + table. Matching work gets a reminder, not a conflict.')}
         {field('exceptions', 'Compliance cues', 'Phrases that mean the work complies when near a trigger (e.g. server side, httpOnly cookie)')}
         {field('rationale', 'Why', 'The reason, so people can judge exceptions', true)}
         <UserPicker

@@ -228,6 +228,18 @@ export function checkText(rawText, decisions, ctx = {}) {
         else evidence.push({ trigger: trig, quote, start, end });
       }
     }
+    // "Applies to" topics: work in the decision's area that shows no explicit violation gets a reminder, never a
+    // conflict (a require rule like "migrations must set lock_timeout" applies to every migration ticket).
+    const topicEvidence = [];
+    if (d.status === 'active' && !evidence.length && !softEvidence.length) {
+      for (const trig of d.topics || []) {
+        for (const hit of findTrigger(content, trig)) {
+          if (topicEvidence.length >= 2) break;
+          if (isNegated(all, content, hit)) continue;
+          topicEvidence.push({ quote: excerpt(text, content[hit.from].start, content[hit.to].end) });
+        }
+      }
+    }
     const similarity = cosine(termVector(contentTokens(tokenize(decisionText(d)))), textVec, idf);
     const subjectHit = d.subject ? findPhrase(content, d.subject, 1).length > 0 : false;
     const entry = { decision: summarize(d), similarity: Math.round(similarity * 100) / 100 };
@@ -238,6 +250,8 @@ export function checkText(rawText, decisions, ctx = {}) {
       related.push({ ...entry, evidence: dedupe(evidence), note: `Deviates from the preferred approach in ${d.id}; allowed, but say why.` });
     } else if (d.status !== 'active' && evidence.length) {
       related.push({ ...entry, evidence: dedupe(evidence), note: `Matches ${d.id}, which is ${d.status}${d.supersededBy ? ` (superseded by ${d.supersededBy})` : ''}.` });
+    } else if (topicEvidence.length) {
+      related.push({ ...entry, evidence: dedupe(topicEvidence), reminder: true, note: `${d.id} applies here: ${d.statement}` });
     } else if (softEvidence.length) {
       compliant.push({ ...entry, evidence: dedupe(softEvidence), note: 'Mentions the decision but appears to comply with it.' });
     } else if (similarity >= RELATED_THRESHOLD || subjectHit) {

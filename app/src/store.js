@@ -111,8 +111,10 @@ export function validateDecisionInput(input) {
       statement: statement.slice(0, 1000),
       rationale: String(input.rationale || '').trim().slice(0, 1000),
       ruleKind,
-      subject: String(input.subject || '').trim().slice(0, 80),
+      subject: String(input.subject || input.title || '').trim().slice(0, 80),
       triggers: triggers.slice(0, 20),
+      // Optional "applies to" topics: matching work gets a reminder, not a conflict.
+      topics: cleanList(input.topics).filter((t) => t.split(/[|+]/).every((x) => x.trim().length >= 2)).slice(0, 10),
       // Cues are plain phrases; agents sometimes join them with | as in triggers.
       exceptions: cleanList(input.exceptions).flatMap((x) => x.split('|')).map((x) => x.trim()).filter(Boolean).slice(0, 20),
       scope: {

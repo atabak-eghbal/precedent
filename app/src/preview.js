@@ -20,7 +20,7 @@ export async function previewRule(input, { days = 90, max = 100, mode = 'user' }
   for (const i of issues) {
     const text = [i.fields?.summary, adfToText(i.fields?.description)].filter(Boolean).join('\n');
     const r = checkText(text, [temp], { project: i.fields?.project?.key });
-    const hit = r.conflicts[0] || r.related.find((x) => x.evidence?.length);
+    const hit = r.conflicts[0] || r.related.find((x) => x.evidence?.length && !x.reminder);
     if (hit) matches.push({ key: i.key, summary: i.fields?.summary, evidence: hit.evidence[0]?.quote });
     else if (r.compliant.length) compliant++;
   }
@@ -33,7 +33,7 @@ export function selfTest(input, text) {
   if (errors.length || !text) return null;
   const r = checkText(String(text).slice(0, 2000), [{ id: 'PROPOSED', status: 'active', ...value }], {});
   // A "prefer" rule never blocks; a deviation it reports counts as flagged.
-  const deviates = r.related.some((x) => x.evidence?.length);
+  const deviates = r.related.some((x) => x.evidence?.length && !x.reminder);
   return r.conflicts.length || deviates ? 'flagged' : r.compliant.length ? 'treated as compliant' : 'not flagged';
 }
 

@@ -134,7 +134,7 @@ export async function recordDecisionAction(payload, context) {
     return { error: `Only a site admin can supersede ${payload.supersedes} from an agent. Record the new decision without "supersedes", or supersede it in the Decision Register.` };
   }
   // Whitelist what a model may set; owner account ids and scopes are never taken from model input.
-  const pick = ['title', 'statement', 'ruleKind', 'triggers', 'exceptions', 'rationale', 'subject', 'ownerName', 'sourceTitle', 'supersedes'];
+  const pick = ['title', 'statement', 'ruleKind', 'triggers', 'exceptions', 'rationale', 'topics', 'ownerName', 'sourceTitle', 'supersedes'];
   const input = Object.fromEntries(pick.filter((k) => typeof payload?.[k] === 'string').map((k) => [k, payload[k]]));
   // The model only supplies a name; the account link comes from an exact, unique match on this site.
   const owner = input.ownerName ? await resolveOwnerAccount(input.ownerName).catch(() => null) : null;

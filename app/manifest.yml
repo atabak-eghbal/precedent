@@ -62,7 +62,8 @@ modules:
         Capturing decisions from a Confluence page:
         - Call "Read Confluence page" (the open page if none is named). Extract only explicit decisions (things
           agreed, chosen, ruled out, or mandated), not open questions or ideas.
-        - For each, propose: title; statement; ruleKind (forbid, require or prefer); 2-5 violation triggers;
+        - For each, propose: title; statement; ruleKind (forbid, require or prefer); 2-5 violation triggers; for
+          require rules also topics (where the rule applies);
           compliance cues (exceptions) that mean the work complies when they appear near a trigger; rationale;
           owner if named. Trigger syntax: "a|b" means any of the alternatives; "a|b + c|d" means one term from
           each group close together. Use pairs when a violation is a combination, e.g.
@@ -84,6 +85,10 @@ modules:
             identifier", "encrypted at rest", "through the private access gateway"). Never a bare topic noun, a
             number, or a word violating work also uses ("operation identifier", "60 minutes", "gateway", "same").
           * Thresholds ("within 60 minutes") cannot be checked by wording: say so in the rationale.
+          * For "require" rules, put the area where the rule applies in topics ("migration|schema change + table"):
+            matching work gets a reminder, not a conflict. Keep triggers for explicit violations only: doing the
+            opposite, skipping or removing the requirement, or the named forbidden alternative ("without lock_timeout",
+            "skip|no|disable + lock timeout", "wait indefinitely"). A topic mention alone is not a violation.
         - For each proposal, call "Preview rule on recent work" with its triggers and cues, three violatingExamples
           written in different words from the page (as a ticket author would paraphrase), and a compliantExample. If
           any self-test says FAIL, widen the triggers or make the cues more specific and preview again (at most
@@ -323,11 +328,11 @@ modules:
           type: string
           required: false
           description: Why it was decided.
-        subject:
-          title: Subject
+        topics:
+          title: Applies to
           type: string
           required: false
-          description: Topic in two or three words, e.g. "browser storage".
+          description: Optional comma-separated topics (same syntax as triggers) where the decision applies; matching work gets a reminder, not a conflict.
         ownerName:
           title: Owner
           type: string
