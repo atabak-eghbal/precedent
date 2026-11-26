@@ -65,9 +65,10 @@ define('askOwner', async (req) => {
     [
       ...mention,
       { type: 'text', text: d.owner?.demoRouted ? ` (standing in for demo owner ${d.owner.displayName})` : '' },
-      { type: 'text', text: `: this work item may go against ${d.id} "${d.title}". Should it proceed, change approach, or should ${d.id} be superseded?` },
+      // A comment is visible to everyone who can see the work item: never copy a restricted decision's wording into it.
+      { type: 'text', text: d.restricted ? `: this work item may go against ${d.id}, a decision recorded from a restricted page. Should it proceed, change approach, or should ${d.id} be superseded?` : `: this work item may go against ${d.id} "${d.title}". Should it proceed, change approach, or should ${d.id} be superseded?` },
     ].filter((n) => n.type !== 'text' || n.text),
-    [{ type: 'text', text: `Decision: ${d.statement}`, marks: [{ type: 'em' }] }],
+    ...(d.restricted ? [] : [[{ type: 'text', text: `Decision: ${d.statement}`, marks: [{ type: 'em' }] }]]),
     [{ type: 'text', text: 'Posted by Precedent.' }],
   ]);
   if (res.ok) await recordEvent({ type: 'asked-owner', decisionId: d.id, workItem: key, actor: req.context.accountId });

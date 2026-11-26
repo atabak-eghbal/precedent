@@ -77,7 +77,7 @@ export function findTrigger(content, trigger) {
     for (const hits of rest) {
       const near = hits
         // one term from each group, close together and in the same sentence ("...localStorage. Email QA" is no pair)
-        .filter((x) => Math.abs(x.from - h.from) <= PAIR_WINDOW && (x.from > h.to || x.to < h.from) && content[x.from].sent === content[h.from].sent)
+        .filter((x) => Math.abs(x.from - h.from) <= PAIR_WINDOW && (x.from > h.to || x.to < h.from) && content[x.from].sent === content[h.from].sent && content[x.from].clause === content[h.from].clause)
         .sort((a, b) => Math.abs(a.from - h.from) - Math.abs(b.from - h.from))[0];
       if (!near) {
         ok = false;
@@ -214,9 +214,9 @@ export function checkText(rawText, decisions, ctx = {}) {
     const softEvidence = [];
     const exHits = exceptionHits(all, d.exceptions);
     for (const trig of d.triggers || []) {
-      if (evidence.length >= MAX_EVIDENCE) break;
+      if (evidence.length >= (ctx.maxEvidence || MAX_EVIDENCE)) break;
       for (const hit of findTrigger(content, trig)) {
-        if (evidence.length >= MAX_EVIDENCE) break;
+        if (evidence.length >= (ctx.maxEvidence || MAX_EVIDENCE)) break;
         const start = content[hit.from].start;
         const end = content[hit.to].end;
         const quote = excerpt(text, start, end);

@@ -27,6 +27,7 @@ function headline(result, subject) {
     const more = result.conflicts.length > 1 ? ` (+${result.conflicts.length - 1} more)` : '';
     return `CONFLICT: ${subject} goes against ${c.decision.id} "${c.decision.title}"${more}. Evidence: "${c.evidence[0].quote.match}".`;
   }
+  if (result.truncated) return `INCOMPLETE: only the first 50,000 characters of ${subject} were checked and no conflict was found there. Check the rest separately.`;
   if (result.verdict === 'related') return `NO CONFLICT, but related decisions exist: ${[...result.related, ...result.compliant].map((r) => r.decision.id).join(', ')}.`;
   return `CLEAR: no recorded decision applies to ${subject} (${result.decisionsChecked} decisions checked).`;
 }
@@ -35,13 +36,16 @@ function compact(result, subject) {
   const ev = (e) => `${e.quote.before}[${e.quote.match}]${e.quote.after}`;
   return {
     headline: headline(result, subject),
-    verdict: result.verdict,
+    verdict: result.verdict === 'conflict' || !result.truncated ? result.verdict : 'incomplete',
+    truncated: result.truncated || undefined,
     conflicts: result.conflicts.map((c) => ({ ...c.decision, evidence: c.evidence.map(ev) })),
     related: result.related.map((r) => ({ id: r.decision.id, title: r.decision.title, statement: r.decision.statement, note: r.note })),
     compliant: result.compliant.map((r) => ({ id: r.decision.id, title: r.decision.title, note: r.note })),
     decisionsChecked: result.decisionsChecked,
     guidance:
-      result.verdict === 'conflict'
+      result.truncated && result.verdict !== 'conflict'
+        ? 'The text was too long to check fully. Check the remaining part before relying on this result.'
+        : result.verdict === 'conflict'
         ? 'Do not proceed as planned. Change the approach to comply with the decision, or ask the decision owner to supersede it. Cite the decision id.'
         : 'No recorded decision blocks this. Mention related decisions if relevant.',
   };

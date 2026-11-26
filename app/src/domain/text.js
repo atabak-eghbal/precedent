@@ -44,6 +44,7 @@ export function tokenize(text) {
   let line = 0;
   let clause = 0;
   let prevEnd = 0;
+  Object.defineProperty(out, '__text', { value: text, enumerable: false });
   while ((m = re.exec(text)) !== null) {
     // A dot only ends a sentence before whitespace: "window.localStorage", "v1.2" and "app.js" stay one sentence.
     const gap = text.slice(prevEnd, m.index);
@@ -138,24 +139,32 @@ export function isNegated(allTokens, contentList, hit, window = 6) {
   const idx = contentList[hit.from].i;
   const end = contentList[hit.to].i;
   const sent = contentList[hit.from].sent;
+  const clause = contentList[hit.from].clause;
   // Words that are part of the matched terms themselves ("drop" in "drop ... v1", "No" in "NoSQL") are not negators.
   const own = new Set();
   for (const [a, b] of hit.parts || [[hit.from, hit.to]]) for (let k = a; k <= b; k++) own.add(contentList[k].i);
   for (let i = Math.max(0, idx - window); i < end; i++) {
     const t = allTokens[i];
-    if (t.sent !== sent && i < idx) continue;
+    if ((t.sent !== sent || t.clause !== clause) && i < idx) continue; // "do not change Postgres, but add MongoDB"
     if (!own.has(i) && NEGATORS.has(t.lower) && negates(allTokens, i, idx, end, own)) return t.raw;
   }
   // Passive negation right after the match, same sentence: "MongoDB is banned", "localStorage is not allowed".
   for (let i = end + 1; i <= Math.min(allTokens.length - 1, end + 3); i++) {
     const t = allTokens[i];
     if (t.sent !== sent) break;
+    // "log the customer email, not the password": a comma before "not" starts a contrast about something else.
+    if (/,/.test(text_between(allTokens, end, i))) break;
     if (POST_NEGATORS.has(t.lower)) return t.raw;
   }
   return null;
 }
 
 const flat = (t) => t.replace(/[ \t]*\n+\s*/g, ' · ').replace(/\s+/g, ' ');
+
+// The raw characters between two tokens, from their offsets (tokens keep start/end; the text itself is not stored).
+function text_between(allTokens, a, b) {
+  return allTokens.__text ? allTokens.__text.slice(allTokens[a].end, allTokens[b].start) : '';
+}
 
 export function isNegator(word) {
   return NEGATORS.has(word);

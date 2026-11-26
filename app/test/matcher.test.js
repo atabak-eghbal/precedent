@@ -187,3 +187,10 @@ test('pairs stay in one sentence; cues stay in one clause', () => {
   assert.equal(verdictOf('Cache theme preferences in localStorage. Email the QA team.').verdict === 'conflict', false);
   assert.equal(verdictOf('Log a masked customer email on failed payments').ids.includes('DEC-5'), false);
 });
+
+test('negation and pairs are bound to one clause; a comma ends a trailing "not"', () => {
+  assert.deepEqual(verdictOf('Log the customer email, not the password.').ids, ['DEC-5']);
+  assert.deepEqual(verdictOf('Do not change Postgres, but add MongoDB for receipts.').ids, ['DEC-1']);
+  assert.equal(verdictOf('Cache theme preferences in localStorage, then email the QA team.').verdict === 'conflict', false);
+  assert.equal(verdictOf('localStorage is not allowed for the cart').verdict === 'conflict', false);
+});

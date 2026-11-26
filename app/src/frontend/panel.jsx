@@ -126,6 +126,11 @@ const App = () => {
 
   return (
     <Stack space="space.200">
+      {result.truncated ? (
+        <SectionMessage appearance="warning" title="Only part of this work item was checked">
+          <Text>The text is longer than 50,000 characters; anything after that was not checked.</Text>
+        </SectionMessage>
+      ) : null}
       <Inline space="space.100" alignBlock="center" shouldWrap>
         {lozenge}
         <Text>

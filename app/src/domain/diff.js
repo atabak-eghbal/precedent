@@ -12,7 +12,7 @@ import { createHash } from 'crypto';
 
 export const MAX_DIFF = 400000;
 const CHUNK = MAX_TEXT - 1000;
-const ROUTE = /(?:\b(?:router|app|api|server|fastify|express)\s*\.\s*(?:get|post|put|patch|delete|del|route|all)\s*\(\s*['"`]([^'"`]+)['"`])|(?:@(?:Get|Post|Put|Patch|Delete|Request)Mapping\(\s*(?:value\s*=\s*)?['"]([^'"]+)['"])|(?:@\w+\.(?:get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"])/i;
+const ROUTE = /(?:\b(?:router|app|api|server|fastify|express)\s*\.\s*(get|post|put|patch|delete|del|route|all)\s*\(\s*['"`]([^'"`]+)['"`])|(?:@(Get|Post|Put|Patch|Delete|Request)Mapping\(\s*(?:value\s*=\s*)?['"]([^'"]+)['"])|(?:@\w+\.(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"])/i;
 
 // Fingerprint of a diff that survives copy and paste: trailing spaces and trailing blank lines are ignored. The commit
 // guard computes the same value from `git diff --cached`, so a receipt only unlocks the exact diff that was checked.
@@ -22,9 +22,12 @@ export function diffFingerprint(diff) {
   return createHash('sha256').update(lines.join('\n')).digest('hex');
 }
 
+// "GET /v1/customers": method and path, so changing the method of a route counts as removing the old one.
 export const routePath = (code) => {
   const m = String(code || '').match(ROUTE);
-  return m ? m[1] || m[2] || m[3] : null;
+  if (!m) return null;
+  const method = (m[1] || m[3] || m[5] || 'any').toUpperCase();
+  return `${method} ${m[2] || m[4] || m[6]}`;
 };
 
 export function parseDiff(diff) {
@@ -95,6 +98,7 @@ function pieces(l) {
 // Code is not prose: statement ends and operators (; ! ?) must not act as sentence breaks between adjacent lines.
 // Same-length replacement keeps offsets, so file:line evidence stays exact.
 const asCode = (t) => t.replace(/[;!?]/g, ' ');
+const asCodeText = asCode;
 
 // Groups lines into texts under the cap, remembering each line's offset for file:line evidence.
 function chunks(lines) {
@@ -126,12 +130,16 @@ export function checkDiff(diff, decisions, ctx = {}) {
         while (k + 1 < c.offsets.length && c.offsets[k + 1] <= pos) k++;
         return c.lines[k];
       };
-      const r = checkText(c.text, decisions, { ...ctx, paths: f.path ? [f.path] : ctx.paths });
+      // No evidence cap here: unchanged context may hold many matches before the changed line that matters.
+      const r = checkText(c.text, decisions, { ...ctx, paths: f.path ? [f.path] : ctx.paths, maxEvidence: 1000 });
       for (const hit of r.conflicts) {
         for (const e of hit.evidence) {
-          // The line where the match ends is the code line ("cart" in a line above, then localStorage.setItem).
-          const l = lineAt(Math.max(0, (e.end ?? e.start ?? 1) - 1));
-          if (!l.changed) continue; // matches that end on unchanged context are not this change's doing
+          // A match counts when it touches a changed line; evidence points at the last changed line it touches.
+          const first = c.lines.indexOf(lineAt(e.start ?? 0));
+          const last = c.lines.indexOf(lineAt(Math.max(0, (e.end ?? e.start ?? 1) - 1)));
+          let l = null;
+          for (let k = last; k >= first && k >= 0; k--) if (c.lines[k].changed) { l = c.lines[k]; break; }
+          if (!l) continue; // matches entirely on unchanged context are not this change's doing
           const entry = byDecision.get(hit.decision.id) || { decision: hit.decision, evidence: [] };
           if (!entry.evidence.some((x) => x.file === f.path && x.line === l.n && x.kind === kind) && entry.evidence.length < 5) {
             entry.evidence.push({ file: f.path, line: l.n, kind, code: l.text.trim().slice(0, 200), match: e.quote.match });
@@ -159,6 +167,21 @@ export function checkDiff(diff, decisions, ctx = {}) {
         });
       if (newSide.some((l) => l.changed)) run(f, newSide, 'added');
       if (oldSide.some((l) => l.changed)) run(f, oldSide, 'removed');
+      // A removed line that carried a decision's compliance cue (e.g. idempotencyKey) is a removed safeguard when the
+      // code left behind still matches the decision without it.
+      const squash = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+      for (const l of hk.lines.filter((x) => x.kind === '-')) {
+        const sq = squash(l.text);
+        for (const d of decisions) {
+          if (d.status !== 'active' || byDecision.has(d.id)) continue;
+          if (!(d.exceptions || []).some((ex) => squash(ex).length >= 6 && sq.includes(squash(ex)))) continue;
+          const after = asCodeText(newSide.map((x) => x.shown).join(' '));
+          const r = checkText(after, [d], { ...ctx, paths: f.path ? [f.path] : ctx.paths });
+          if (r.conflicts.length) {
+            byDecision.set(d.id, { decision: r.conflicts[0].decision, evidence: [{ file: f.path, line: l.n, kind: 'removed safeguard', code: l.text.trim().slice(0, 200), match: r.conflicts[0].evidence[0]?.quote.match }] });
+          }
+        }
+      }
     }
   }
 

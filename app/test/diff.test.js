@@ -84,3 +84,17 @@ test('a single oversized line is still scanned', () => {
   const d = `--- a/gen.js\n+++ b/gen.js\n@@ -0,0 +1 @@\n+${line}\n`;
   assert.equal(checkDiff(d, SEED_DECISIONS).verdict, 'conflict');
 });
+
+test('more diff semantics: spans touching a changed line, route methods, removed safeguards, no evidence cap', () => {
+  const span = `--- a/web/cart.ts\n+++ b/web/cart.ts\n@@ -3,3 +3,3 @@\n-  await api.put(\n+  localStorage.setItem(\n     'cart', JSON.stringify(cart));\n`;
+  assert.equal(checkDiff(span, SEED_DECISIONS).verdict, 'conflict');
+  const method = `--- a/api/routes.ts\n+++ b/api/routes.ts\n@@ -1,1 +1,1 @@\n-router.get('/v1/customers', listCustomers);\n+router.post('/v1/customers', createCustomer);\n`;
+  assert.equal(checkDiff(method, SEED_DECISIONS).verdict, 'conflict');
+  const safeguard = `--- a/pay/retry.ts\n+++ b/pay/retry.ts\n@@ -1,4 +1,3 @@\n // retry the charge when the processor times out\n retryPayment({ amount,\n-  idempotencyKey: orderId,\n });\n`;
+  assert.equal(checkDiff(safeguard, SEED_DECISIONS).verdict, 'conflict');
+  const ctx = Array.from({ length: 6 }, (_, i) => ` logger.info('customer email ' + c${i}.email);`).join('\n');
+  const cap = `--- a/log.ts\n+++ b/log.ts\n@@ -1,6 +1,7 @@\n${ctx}\n+logger.info(customer.email);\n`;
+  const r = checkDiff(cap, SEED_DECISIONS);
+  assert.equal(r.verdict, 'conflict');
+  assert.equal(r.conflicts[0].evidence[0].line, 7);
+});

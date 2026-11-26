@@ -137,7 +137,7 @@ export async function pageIsRestricted(pageId) {
     if (await readRestricted(pageId)) return true;
     // Read restrictions on a parent page also hide this one.
     let id = pageId;
-    for (let depth = 0; depth < 5; depth++) {
+    for (let depth = 0; depth < 25; depth++) {
       const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${id}`);
       if (!res.ok) return true;
       const page = await res.json();
@@ -145,7 +145,7 @@ export async function pageIsRestricted(pageId) {
       id = page.parentId;
       if (await readRestricted(id)) return true;
     }
-    return false;
+    return true; // could not reach the top of the page tree: assume restricted
   } catch {
     return true;
   }
