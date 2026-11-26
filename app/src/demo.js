@@ -92,6 +92,26 @@ async function taskTypeId(api, projectKey) {
   return pick.id;
 }
 
+// Links demo decisions to the source pages demo setup created (also after a reset re-seeds the decisions).
+export async function relinkSources() {
+  const state = await getDemoState();
+  if (!state?.pages) return { linked: 0 };
+  const decisions = await listDecisions();
+  let linked = 0;
+  for (const p of sourcePages()) {
+    const page = state.pages[p.title];
+    if (!page?.id) continue;
+    for (const id of p.decisionIds) {
+      const d = decisions.find((x) => x.id === id);
+      if (d && (d.source?.id !== page.id || d.source?.url !== page.url)) {
+        await saveDecisionPatch(id, { source: { ...d.source, kind: 'confluence', id: page.id, url: page.url } });
+        linked++;
+      }
+    }
+  }
+  return { linked };
+}
+
 export async function getDemoState() {
   return (await kvs.get(DEMO_KEY)) || null;
 }
@@ -129,6 +149,10 @@ export async function setupDemo(opts = {}) {
           const d = decisions.find((x) => x.id === id);
           if (d && d.source?.id !== page.id) await saveDecisionPatch(id, { source: { ...d.source, id: page.id, url: pageUrl(page) } });
         }
+      }
+      if (!more) {
+        await kvs.set(DEMO_KEY, state);
+        await relinkSources();
       }
       if (!more && !state.pages[CAPTURE_PAGE.title]?.id) {
         const cap = await ensurePage(api, space.id, CAPTURE_PAGE, log);

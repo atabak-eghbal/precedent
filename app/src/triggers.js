@@ -4,7 +4,7 @@ import { route } from '@forge/api';
 import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
 import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags, resetDemo } from './store.js';
-import { setupDemo, getDemoState } from './demo.js';
+import { setupDemo, getDemoState, relinkSources } from './demo.js';
 import { syncAll, syncOne, getConnection, indexStatus, removeDocuments } from './connector.js';
 import { previewRule } from './preview.js';
 
@@ -147,6 +147,7 @@ export async function devTrigger(request) {
 export async function fullReset() {
   const before = (await listDecisions()).map((d) => d.id);
   const r = await resetDemo();
+  await relinkSources().catch(() => {});
   const kept = new Set((await listDecisions()).map((d) => d.id));
   await removeDocuments(before.filter((id) => !kept.has(id)));
   const res = await as('app').requestJira(route`/rest/api/3/search/jql`, {
