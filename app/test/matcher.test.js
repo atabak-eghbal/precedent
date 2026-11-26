@@ -169,3 +169,8 @@ test('retiring the forbidden thing complies; "deprecated" as an adjective does n
   assert.deepEqual(verdictOf('Retire the old cart service and keep the cart in localStorage').ids, ['DEC-3']);
   assert.deepEqual(verdictOf('Drop the deprecated currency field from the v1 refunds response').ids, ['DEC-4']);
 });
+
+test('a spelling-variant cue only excuses the word it overlaps', () => {
+  assert.deepEqual(verdictOf('Log the customer email when login fails').ids, ['DEC-5']);
+  assert.equal(verdictOf('Let customers log in with email and a one-time code').ids.includes('DEC-5'), false);
+});

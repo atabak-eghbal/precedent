@@ -130,6 +130,13 @@ function exceptionHits(all, exceptions) {
 function nearException(all, content, hit, exHits, window = 8) {
   const from = content[hit.from].i;
   const to = content[hit.to].i;
+  const matched = { words: new Set(), positions: new Set() };
+  for (const [a, b] of hit.parts || [[hit.from, hit.to]]) {
+    for (let k = a; k <= b; k++) {
+      matched.words.add(content[k].lower);
+      matched.positions.add(content[k].i);
+    }
+  }
   const sents = new Set([content[hit.from].sent, content[hit.to].sent]);
   for (const e of exHits) {
     // Same sentence, or a ticket's summary line explained by the first line of its description.
@@ -138,7 +145,18 @@ function nearException(all, content, hit, exHits, window = 8) {
     if (!((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window))) continue;
     let negated = false;
     for (let k = Math.max(0, e.from - 3); k < e.from; k++) if (all[k].sent === all[e.from].sent && isNegator(all[k].lower)) negated = true;
-    if (!negated) return e.ex;
+    if (negated) continue;
+    // A cue that is a variant of the matched word ("log in" / "login" for a match on "log") disambiguates that word
+    // only where it overlaps it: "log in with email" complies, "log the email when login fails" does not.
+    const cueWords = [];
+    for (let k = e.from; k <= e.to; k++) cueWords.push(all[k].lower);
+    const variant = [...matched.words].some((w) => cueWords.includes(w) || (cueWords[0] !== w && cueWords[0].startsWith(w)));
+    if (variant) {
+      let overlaps = false;
+      for (let k = e.from; k <= e.to; k++) if (matched.positions.has(k)) overlaps = true;
+      if (!overlaps) continue;
+    }
+    return e.ex;
   }
   return null;
 }
