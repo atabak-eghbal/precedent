@@ -131,6 +131,21 @@ with email", slow negation on long text, negation leaking across sentences). Re-
 regression check gave 34/40 (precision 0.94, recall 0.85); it was not used for tuning, but it is no longer the first
 look at it, so the table keeps the original blind number.
 
+**End to end on pages nobody tuned for.** A second kind of test measures the whole chain: an independent author
+writes meeting notes and ADRs for teams we have never seen plus 36 paraphrased tickets per set (frozen before each run);
+the Rovo agent captures the decisions in the real Confluence UI; tickets are checked against only those rules.
+
+| Capture run (unseen pages) | Decisions captured | Conflict precision | Conflict recall |
+|---|---|---|---|
+| 1, first rule-writing guidance | 9 of 9 | 0.80 | 0.29 |
+| 2, two-group triggers, specific cues, three-example self-test | 9 of 9 | 0.56 | 0.71 |
+| 3, new set (observability, search, identity) | 9 of 9 | 0.56 | 0.64 |
+
+Rovo's extraction is reliable (27 of 27 real decisions, no open question taken for a decision). Rules written by a
+model and matched on wording reach roughly 0.55 / 0.65 on paraphrased tickets, against 0.94 / 0.80 for curated rules.
+That gap is why every captured rule is previewed on recent work, self-tested, approved by a person, and can be
+dismissed per work item ("Not a conflict" counts against the rule).
+
 How we got there, honestly: a first developer-written set (precision 0.91, recall 0.62) exposed three general bugs. A
 second, blind set showed that single trigger phrases cap recall at 0.47, because many decisions are combinations
 ("personal data" near "logging"). That led to paired-term rules (`log|analytics + email|address`), measured on a third
