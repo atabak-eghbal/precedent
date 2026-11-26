@@ -34,6 +34,15 @@ async function listByPrefix(prefix) {
   return out;
 }
 
+// Loads the demo decisions only on a site that has no decisions, so demo ids never collide with real ones.
+export async function loadDemoDecisions() {
+  const existing = await keysByPrefix(DEC_PREFIX);
+  if (existing.length) return { loaded: false, reason: 'This site already has decisions; the demo set is only loaded on an empty register.' };
+  await kvs.delete(SEEDED_KEY);
+  await ensureSeeded();
+  return { loaded: true };
+}
+
 export async function ensureSeeded() {
   if (await kvs.get(SEEDED_KEY)) return false;
   const now = new Date().toISOString();
@@ -45,14 +54,13 @@ export async function ensureSeeded() {
   return true;
 }
 
+// No automatic seeding: a fresh install starts empty; Demo setup loads the demo set (loadDemoDecisions).
 export async function listDecisions() {
-  await ensureSeeded();
   const all = await listByPrefix(DEC_PREFIX);
   return all.sort((a, b) => Number(a.id.split('-')[1]) - Number(b.id.split('-')[1]));
 }
 
 export async function getDecision(id) {
-  await ensureSeeded();
   return (await kvs.get(DEC_PREFIX + String(id).toUpperCase())) || null;
 }
 

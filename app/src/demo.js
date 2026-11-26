@@ -3,7 +3,7 @@
 import { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { as } from './atlassian.js';
-import { listDecisions, saveDecisionPatch, recordEvent } from './store.js';
+import { listDecisions, saveDecisionPatch, recordEvent, loadDemoDecisions } from './store.js';
 import { sourcePages, CAPTURE_PAGE, DEMO_WORK_ITEMS, DEMO_PROJECT, DEMO_SPACE } from './domain/demo-content.js';
 
 const DEMO_KEY = 'meta:demo';
@@ -146,6 +146,9 @@ export async function setupDemo(opts = {}) {
   const deadline = Date.now() + (opts.budgetMs || 15000);
   const outOfTime = () => Date.now() > deadline;
   let more = false;
+  // The demo decisions are loaded here, on request, and only into an empty register.
+  const seeded = await loadDemoDecisions();
+  if (seeded.loaded) log.push('Loaded the nine demo decisions');
 
   if (!opts.skipConfluence) {
     try {

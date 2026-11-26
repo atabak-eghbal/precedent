@@ -130,6 +130,11 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
           </SectionMessage>
         ) : null}
         {msg ? <SectionMessage appearance="warning"><Text>{msg}</Text></SectionMessage> : null}
+        {!decisions.length ? (
+          <SectionMessage appearance="information" title="No decisions recorded yet">
+            <Text>Capture them from a Confluence page with the Precedent agent in Rovo, record one in the Record a decision tab, or load the demo set under Demo setup.</Text>
+          </SectionMessage>
+        ) : null}
         <DynamicTable head={head} rows={rows} rowsPerPage={20} />
       </Stack>
     </Box>
@@ -415,7 +420,7 @@ const GettingStarted = () => {
       <Text>1. Open the Demo setup tab and create the demo workspace (one click, about a minute; site admins only).</Text>
       <Text>2. Open PAY-1 in Jira to see a conflict with its evidence, owner and source.</Text>
       <Text>3. In Rovo, pick the Precedent agent and ask what was decided about order status.</Text>
-      <Text>Nine demo decisions for a fictional payments team are installed so you can try this at once. Remove them any time under Demo setup; your own decisions stay.</Text>
+      <Text>Demo setup also loads nine demo decisions for a fictional payments team (only into an empty register). Remove them any time under Demo setup; your own decisions stay.</Text>
     </SectionMessage>
   );
 };

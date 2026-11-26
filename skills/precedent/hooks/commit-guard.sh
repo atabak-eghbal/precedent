@@ -52,6 +52,14 @@ cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
 m = re.search(r"\bcommit\b(.*)", cmd)
 args = m.group(1) if m else ""
 print("yes" if re.search(r"(^|\s)(--all|-[a-zA-Z]*a[a-zA-Z]*)(\s|$)", args) else "no")' 2>/dev/null || echo no)"
+chain_add="$(printf '%s' "$input" | python3 -c '
+import json, re, sys
+cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+m = re.search(r"\bgit\b[^;&|]*\bcommit\b", cmd)
+print("yes" if m and re.search(r"\bgit\s+(add|stage|rm|mv)\b", cmd[: m.start()]) else "no")' 2>/dev/null || echo no)"
+if [[ "$chain_add" == "yes" ]]; then
+  deny "Precedent: run git add as its own step, check the staged diff with check-diff, run $0 --mark <receipt>, then commit."
+fi
 if [[ "$is_all" == "yes" ]]; then
   deny "Precedent: stage the files with git add instead of committing with -a, check the staged diff with check-diff, run $0 --mark <receipt>, then commit."
 fi
