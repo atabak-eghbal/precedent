@@ -181,3 +181,9 @@ test('a violation done in addition to the compliant way is still a conflict', ()
   assert.equal(verdictOf('Retry the charge with an idempotency key and also log the attempt').ids.includes('DEC-6'), false);
   assert.equal(verdictOf('Add a Redis cache in front of the settings queries; Postgres stays the source of truth.').ids.includes('DEC-1'), false);
 });
+
+test('pairs stay in one sentence; cues stay in one clause', () => {
+  assert.deepEqual(verdictOf('Log the raw email, then redact the password.').ids, ['DEC-5']);
+  assert.equal(verdictOf('Cache theme preferences in localStorage. Email the QA team.').verdict === 'conflict', false);
+  assert.equal(verdictOf('Log a masked customer email on failed payments').ids.includes('DEC-5'), false);
+});

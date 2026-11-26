@@ -24,8 +24,8 @@ if [[ "${1:-}" == "--mark" ]]; then
   if [[ -z "$receipt" || "$fp" == "$receipt" ]]; then
     echo "Precedent: pass the receipt from check-diff, e.g. --mark <fingerprint>:clear" >&2; exit 1
   fi
-  if [[ "$verdict" == "conflict" ]]; then
-    echo "Precedent: the check found a conflict; fix the flagged lines or ask the decision owner." >&2; exit 1
+  if [[ "$verdict" != "clear" && "$verdict" != "related" ]]; then
+    echo "Precedent: the check did not pass ($verdict); fix the flagged lines, split an oversized change, or ask the decision owner." >&2; exit 1
   fi
   if [[ "$fp" != "$(fingerprint)" ]]; then
     echo "Precedent: this receipt is for a different diff; check the current staged diff again." >&2; exit 1
@@ -44,6 +44,17 @@ pat = r"(^|[;&|(\s])git(\s+(-C|-c)\s+\S+|\s+--?[\w-]+(=\S+)?)*\s+commit(\s|$)"
 print("yes" if re.search(pat, cmd) else "no")' 2>/dev/null || echo no)"
 [[ "$is_commit" == "yes" ]] || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
+deny() { python3 -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":sys.argv[1]}}))' "$1"; exit 0; }
+# commit -a / --all / -am stages files inside the commit, after any check: require explicit staging instead.
+is_all="$(printf '%s' "$input" | python3 -c '
+import json, re, sys
+cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+m = re.search(r"\bcommit\b(.*)", cmd)
+args = m.group(1) if m else ""
+print("yes" if re.search(r"(^|\s)(--all|-[a-zA-Z]*a[a-zA-Z]*)(\s|$)", args) else "no")' 2>/dev/null || echo no)"
+if [[ "$is_all" == "yes" ]]; then
+  deny "Precedent: stage the files with git add instead of committing with -a, check the staged diff with check-diff, run $0 --mark <receipt>, then commit."
+fi
 [[ -n "$(git diff --cached --name-only)" ]] || exit 0
 
 if [[ -f "$(stamp_file)" && "$(cat "$(stamp_file)")" == "$(fingerprint)" ]]; then

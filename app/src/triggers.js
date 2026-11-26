@@ -181,9 +181,11 @@ export async function contextStatus(payload) {
         ? result.conflicts.every((c) => acks.has(c.decision.id)) && Object.values(ackMap).every((a) => a.kind === 'false-positive')
           ? { label: 'dismissed', type: 'default' }
           : { label: 'proceeding', type: 'moved' }
-        : result.verdict === 'related'
-          ? { label: 'complies', type: 'success' }
-          : { label: 'clear', type: 'success' };
+        : result.compliant.length
+          ? { label: 'complies', type: 'success' } // it mentions a decision's topic and passes its compliance cues
+          : result.verdict === 'related'
+            ? { label: 'related', type: 'inprogress' }
+            : { label: 'no conflict', type: 'default' };
     return { status: { type: 'lozenge', value } };
   } catch (e) {
     console.error('context status failed', String(e));

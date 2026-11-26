@@ -122,7 +122,7 @@ const App = () => {
   const open = result.conflicts.filter((c) => !acknowledged[c.decision.id]);
   const dismissed = result.conflicts.length > 0 && !open.length && result.conflicts.every((c) => acknowledged[c.decision.id]?.kind === 'false-positive');
   const lozenge =
-    result.verdict === 'conflict' ? (open.length ? <Lozenge appearance="removed">{`${open.length} conflict${open.length > 1 ? 's' : ''}`}</Lozenge> : dismissed ? <Lozenge appearance="default">dismissed</Lozenge> : <Lozenge appearance="moved">proceeding anyway</Lozenge>) : result.verdict === 'related' ? <Lozenge appearance="inprogress">related decisions</Lozenge> : <Lozenge appearance="success">clear</Lozenge>;
+    result.verdict === 'conflict' ? (open.length ? <Lozenge appearance="removed">{`${open.length} conflict${open.length > 1 ? 's' : ''}`}</Lozenge> : dismissed ? <Lozenge appearance="default">dismissed</Lozenge> : <Lozenge appearance="moved">proceeding anyway</Lozenge>) : result.verdict === 'related' ? <Lozenge appearance="inprogress">related decisions</Lozenge> : <Lozenge appearance="default">no conflict detected</Lozenge>;
 
   return (
     <Stack space="space.200">
@@ -139,7 +139,7 @@ const App = () => {
               ? result.compliant.length
                 ? 'No conflicts. This work complies with the decisions below.'
                 : 'No conflicts. These decisions are relevant:'
-              : `No recorded decision applies (${result.decisionsChecked} checked).`}
+              : `No conflict detected with the ${result.decisionsChecked} recorded decisions.`}
         </Text>
       </Inline>
       {result.conflicts.map((c) => (

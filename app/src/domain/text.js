@@ -13,6 +13,9 @@ const NEGATORS = new Set(
   ),
 );
 
+// Words that start a new clause: a compliance cue after them qualifies a different action.
+const CLAUSE_WORDS = new Set(['then', 'but', 'however', 'whereas', 'afterwards']);
+
 const POST_NEGATORS = new Set('banned forbidden prohibited deprecated disallowed not removed'.split(' '));
 
 export function stem(word) {
@@ -39,11 +42,15 @@ export function tokenize(text) {
   let m;
   let sent = 0;
   let line = 0;
+  let clause = 0;
   let prevEnd = 0;
   while ((m = re.exec(text)) !== null) {
     // A dot only ends a sentence before whitespace: "window.localStorage", "v1.2" and "app.js" stay one sentence.
     const gap = text.slice(prevEnd, m.index);
-    if (/[!?;\n]/.test(gap) || /\.\s/.test(gap)) sent++;
+    if (/[!?;\n]/.test(gap) || /\.\s/.test(gap)) {
+      sent++;
+      clause++;
+    } else if (CLAUSE_WORDS.has(m[0].toLowerCase())) clause++; // "log the email, then redact the password"
     if (gap.includes('\n')) line++;
     prevEnd = m.index + m[0].length;
     const word = m[0];
@@ -51,7 +58,7 @@ export function tokenize(text) {
     let offset = m.index;
     for (const part of parts) {
       const lower = part.toLowerCase();
-      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent, line });
+      out.push({ raw: part, norm: stem(lower), lower, start: offset, end: offset + part.length, stop: STOPWORDS.has(lower), i: out.length, sent, line, clause });
       offset += part.length;
     }
   }

@@ -76,7 +76,8 @@ export function findTrigger(content, trigger) {
     const parts = [[h.from, h.to]];
     for (const hits of rest) {
       const near = hits
-        .filter((x) => Math.abs(x.from - h.from) <= PAIR_WINDOW && (x.from > h.to || x.to < h.from))
+        // one term from each group, close together and in the same sentence ("...localStorage. Email QA" is no pair)
+        .filter((x) => Math.abs(x.from - h.from) <= PAIR_WINDOW && (x.from > h.to || x.to < h.from) && content[x.from].sent === content[h.from].sent)
         .sort((a, b) => Math.abs(a.from - h.from) - Math.abs(b.from - h.from))[0];
       if (!near) {
         ok = false;
@@ -146,10 +147,13 @@ function nearException(all, content, hit, exHits, window = 8) {
     }
   }
   const sents = new Set([content[hit.from].sent, content[hit.to].sent]);
+  const clauses = new Set([content[hit.from].clause, content[hit.to].clause]);
   for (const e of exHits) {
     // Same sentence, or a ticket's summary line explained by the first line of its description.
     const titleExplained = content[hit.from].line === 0 && all[e.from].line === 1 && all[e.from].sent === content[hit.to].sent + 1;
     if (!sents.has(all[e.from].sent) && !titleExplained) continue;
+    // ...and in the same clause: in "log the raw email, then redact the password" the cue qualifies another action.
+    if (!titleExplained && !clauses.has(all[e.from].clause)) continue;
     if (!((e.from >= from - window && e.from <= to + window) || (e.to >= from - window && e.to <= to + window))) continue;
     let negated = false;
     for (let k = Math.max(0, e.from - 3); k < e.from; k++) if (all[k].sent === all[e.from].sent && isNegator(all[k].lower)) negated = true;

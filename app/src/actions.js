@@ -80,7 +80,8 @@ export async function checkDiffAction(payload, context) {
     filesChecked: r.filesChecked,
     linesChecked: r.linesChecked,
     // The commit guard accepts this receipt only for the exact staged diff, and never for a conflict.
-    receipt: `${diffFingerprint(diff)}:${r.verdict}`,
+    // Never a passing receipt for a scan that did not see the whole diff.
+    receipt: `${diffFingerprint(diff)}:${r.truncated ? 'incomplete' : r.verdict}`,
     truncated: r.truncated ? 'The diff was longer than 400,000 characters; only the first part was checked. Check large changes file by file.' : undefined,
     guidance: first || intentFirst
       ? 'Do not commit this change. Rewrite the flagged lines to comply with the decision, or ask its owner to supersede it. Cite the decision id and file:line.'
