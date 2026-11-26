@@ -3,7 +3,7 @@ import { checkText } from '../domain/matcher.js';
 import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags, pageDecisions } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
 import { getDemoState, setupDemo } from '../demo.js';
-import { checkAndLabel } from '../triggers.js';
+import { checkAndLabel, fullReset } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDocuments } from '../connector.js';
 import api, { route } from '@forge/api';
 import { checkMyWork } from '../graph.js';
@@ -137,13 +137,7 @@ define('activity', async () => ({ events: (await listEvents()).slice(0, 100) }))
 define('resetDemo', async () => {
   const denied = await adminOnly();
   if (denied) return denied;
-  const before = (await listDecisions()).map((d) => d.id);
-  const r = await resetDemo();
-  const kept = new Set((await listDecisions()).map((d) => d.id));
-  await removeDocuments(before.filter((id) => !kept.has(id))); // decisions that no longer exist leave Rovo Search
-  await syncAll().catch(() => {});
-  await relabelFlagged();
-  return r;
+  return fullReset();
 });
 
 define('demoState', async () => ({ state: await getDemoState() }));

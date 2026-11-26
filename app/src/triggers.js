@@ -3,16 +3,16 @@
 import { route } from '@forge/api';
 import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags } from './store.js';
+import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags, resetDemo } from './store.js';
 import { setupDemo, getDemoState } from './demo.js';
-import { syncAll, syncOne, getConnection, indexStatus } from './connector.js';
+import { syncAll, syncOne, getConnection, indexStatus, removeDocuments } from './connector.js';
 import { previewRule } from './preview.js';
 
 const CONFLICT = 'decision-conflict';
 const ACK = 'decision-acknowledged';
 const PROP = 'precedent';
 
-export async function checkAndLabel(issueKey) {
+export async function checkAndLabel(issueKey, { force = false } = {}) {
   const api = as('app');
   const item = await getWorkItem(issueKey, 'app');
   if (!item.ok) return { ok: false, error: item.error };
@@ -42,7 +42,7 @@ export async function checkAndLabel(issueKey) {
   const prevRes = await api.requestJira(route`/rest/api/3/issue/${item.key}/properties/${PROP}`);
   const prev = prevRes.ok ? (await prevRes.json()).value : null;
   const summary = { verdict: result.verdict, open, acknowledged, checkedAt: new Date().toISOString() };
-  if (!prev || prev.verdict !== summary.verdict || String(prev.open) !== String(open)) {
+  if (force || !prev || prev.verdict !== summary.verdict || String(prev.open) !== String(open)) {
     await api.requestJira(route`/rest/api/3/issue/${item.key}/properties/${PROP}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -99,6 +99,7 @@ export async function devTrigger(request) {
       });
       out = { status: res.status };
     }
+    else if (action === 'reset-demo') out = await fullReset();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
       await clearFlags();
@@ -137,6 +138,24 @@ export async function devTrigger(request) {
     out = { error: String(e.message || e) };
   }
   return { statusCode: 200, headers: { 'Content-Type': ['application/json'] }, body: JSON.stringify(out) };
+}
+
+// Restores the demo decision set: removes other decisions from Rovo Search, republishes the set, and re-checks the
+// work items that carry a Precedent label (logged afresh, so the Register's numbers restart from real checks).
+export async function fullReset() {
+  const before = (await listDecisions()).map((d) => d.id);
+  const r = await resetDemo();
+  const kept = new Set((await listDecisions()).map((d) => d.id));
+  await removeDocuments(before.filter((id) => !kept.has(id)));
+  const res = await as('app').requestJira(route`/rest/api/3/search/jql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ jql: 'labels in ("decision-conflict", "decision-acknowledged") ORDER BY updated DESC', fields: ['summary'], maxResults: 30 }),
+  });
+  const keys = res.ok ? ((await res.json()).issues || []).map((i) => i.key) : [];
+  for (let i = 0; i < keys.length; i += 10) await Promise.all(keys.slice(i, i + 10).map((k) => checkAndLabel(k, { force: true }).catch(() => {})));
+  const graph = await syncAll().catch((e) => ({ ok: false, error: String(e) }));
+  return { ...r, rechecked: keys.length, graph };
 }
 
 // jira:issueContext status: a lozenge next to the work item's fields ("1 conflict", "acknowledged", "clear"), so the
