@@ -105,7 +105,12 @@ export async function devTrigger(request) {
     else if (action === 'set-summary') {
       const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { summary: q.summary?.[0] } }) });
       out = { status: res.status };
-    } else if (action === 'team-trace') out = await (await import('@forge/kvs')).kvs.get('meta:team-trace');
+    } else if (action === 'approve') out = await (await import('./store.js')).setStatus(q.id?.[0], 'active', { accountId: 'dev' }).then((r) => ({ ok: r.ok, id: r.decision?.id, status: r.decision?.status, errors: r.errors }));
+    else if (action === 'check-text') {
+      const r = checkText(String(q.text?.[0] || ''), await listDecisions(), {});
+      out = { verdict: r.verdict, conflicts: r.conflicts.map((c) => c.decision.id), deviations: r.related.filter((x) => x.evidence?.length).map((x) => x.decision.id), compliant: r.compliant.map((c) => c.decision.id) };
+    } else if (action === 'decisions') out = (await listDecisions()).map((d) => ({ id: d.id, title: d.title, status: d.status, source: d.source?.title, triggers: d.triggers, exceptions: d.exceptions, ruleKind: d.ruleKind }));
+    else if (action === 'team-trace') out = await (await import('@forge/kvs')).kvs.get('meta:team-trace');
     else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).

@@ -40,4 +40,5 @@ export async function visibleDecisions(mode = 'user', decisions = null) {
   return Promise.all(all.map(async (d) => (d.restricted && !(await canView(d.source?.id)) ? redact(d) : d)));
 }
 
-export const modeFor = (context) => (context?.accountId ? 'user' : 'none');
+// Rovo (payload context has the agent id) runs as the user; external MCP clients have no user identity for page checks.
+export const modeFor = (context, payload) => (payload?.context?.agentId || context?.accountId ? 'user' : 'none');

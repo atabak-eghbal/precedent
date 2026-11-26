@@ -37,3 +37,15 @@ sentence and not be negated, cues match camelCase, "instead"/"migrate"/"replace"
 "no-brainer"/"not sure" are not negations, dots inside identifiers do not end sentences. Held-out results are
 unchanged: heldout 1.00/1.00, heldout-2 1.00/1.00, heldout-3 precision 0.944 / recall 0.85 (34/40),
 negatives-dev 1.00/1.00. Unit tests: 37.
+
+## Capture eval, blind run 1 (Nov 26, 2026): page -> Rovo-captured rules -> verdicts
+
+eval/capture-eval.json (frozen before the run; independent author; 3 unfamiliar pages from other teams, 36 tickets,
+14 conflicts). The Rovo agent captured 3 decisions per page in the real Confluence UI (9 total, all real decisions,
+no open questions captured); tickets were checked against only those 9.
+Result: precision 0.80, recall 0.29 (TP 4, FP 1, FN 10, TN 21). Raw rows: eval/results-capture-eval.json.
+Why recall is low (rule quality, not extraction): agent-written triggers required the qualifier violations only imply
+("persist + attachment + unencrypted"); compliance cues were generic topic words that violating tickets also use
+("operation identifier", "gateway", "60 minutes"); synonym lists were narrow; numeric thresholds ("two-hour expiry"
+vs "within 60 minutes") are beyond lexical matching; two misses are violations of "prefer" rules, which by design are
+reported as deviations, not conflicts. This set is now used; the follow-up is measured on a new blind set.

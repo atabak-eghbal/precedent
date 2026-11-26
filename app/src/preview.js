@@ -46,11 +46,12 @@ export async function previewRuleAction(payload) {
     matches: r.matches.slice(0, 10).map((m) => ({ key: m.key, summary: m.summary, evidence: m.evidence ? `${m.evidence.before}[${m.evidence.match}]${m.evidence.after}` : null })),
     compliantMentions: r.compliant,
   };
-  const bad = selfTest(rule, payload?.violatingExample);
+  const bads = [payload?.violatingExample, payload?.violatingExample2, payload?.violatingExample3].map((t) => selfTest(rule, t));
   const good = selfTest(rule, payload?.compliantExample);
-  if (bad || good) {
+  const badLabel = (b) => (b === 'flagged' ? 'PASS: flagged' : `FAIL: ${b}; widen the triggers or remove a compliance cue it contains`);
+  if (bads.some(Boolean) || good) {
     out.selfTest = {
-      violatingExample: bad ? (bad === 'flagged' ? 'PASS: flagged' : `FAIL: ${bad}; widen the triggers or remove a compliance cue it contains`) : 'not given',
+      violatingExamples: bads.map((b) => (b ? badLabel(b) : 'not given')),
       compliantExample: good ? (good === 'flagged' ? 'FAIL: flagged; add a compliance cue or narrow the triggers' : `PASS: ${good}`) : 'not given',
     };
   }

@@ -74,9 +74,20 @@ modules:
           the triggers. Compliance cues are a comma-separated list of plain phrases (no | or +).
           Compliance cues must never be words that violating work would also use (for a "no GraphQL" rule, "REST"
           is a bad cue because "replace REST with GraphQL" violates it; "behind the gateway" is a good one).
-        - For each proposal, call "Preview rule on recent work" with its triggers, cues, a realistic violatingExample
-          and a compliantExample. If either self-test says FAIL, fix the triggers or cues and preview again (at most
-          twice). Report how many recent work items it would have flagged (with keys) and that both tests pass;
+          How real tickets are written, and how to write rules that catch them:
+          * Use at most two groups: the action and the object ("save|store|write|cache + thumbnail|attachment|image").
+            Never require a qualifier such as unencrypted, plain, public, raw or permanent: tickets imply it instead
+            of saying it. Put the safe qualifier in the compliance cues instead ("encrypted").
+          * Give each group 6-12 alternatives: everyday paraphrases a ticket would use ("when it arrives", "receive",
+            "lands"), verbs and nouns, plurals, and code identifiers (camelCase and snake_case).
+          * Compliance cues must be specific phrases only compliant work would contain ("reuse the same operation
+            identifier", "encrypted at rest", "through the private access gateway"). Never a bare topic noun, a
+            number, or a word violating work also uses ("operation identifier", "60 minutes", "gateway", "same").
+          * Thresholds ("within 60 minutes") cannot be checked by wording: say so in the rationale.
+        - For each proposal, call "Preview rule on recent work" with its triggers and cues, three violatingExamples
+          written in different words from the page (as a ticket author would paraphrase), and a compliantExample. If
+          any self-test says FAIL, widen the triggers or make the cues more specific and preview again (at most
+          twice). Report how many recent work items it would have flagged (with keys) and the self-test results;
           adjust triggers if it flags clearly unrelated work.
         - Show the proposals as a numbered list and ask which to record. Only after the user confirms, call
           "Record decision" once per confirmed decision, with the page title as sourceTitle and the page id as
@@ -145,6 +156,16 @@ modules:
           type: string
           required: false
           description: One realistic work item sentence that breaks the decision; the rule must flag it.
+        violatingExample2:
+          title: Second violating example
+          type: string
+          required: false
+          description: Another violating sentence, worded differently (paraphrase as a ticket author would).
+        violatingExample3:
+          title: Third violating example
+          type: string
+          required: false
+          description: A third violating sentence, worded differently again.
         compliantExample:
           title: Compliant example
           type: string

@@ -1,0 +1,416 @@
+{
+ "tp": 4,
+ "fp": 1,
+ "fn": 10,
+ "tn": 21,
+ "precision": 0.8,
+ "recall": 0.2857142857142857,
+ "rows": [
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Bramble: speed up offline attachment previews\nSave decoded report thumbnails as ordinary image files in the app's private cache so reopening a draft avoids decryption. The cache will be cleared when the user signs out.",
+   "expect": "conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: route delayed sensor batches to their collection day\nDerive the destination date from when the source says each observation occurred, normalized to UTC. A batch received on Monday may therefore update Saturday's partition.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TP",
+   "hits": [
+    "DEC-16"
+   ],
+   "text": "Stonegate: stabilize runner authentication\nPut a reusable production deploy token in the runner's secret store and replace it every Sunday. This avoids requesting a new identity credential for each job.",
+   "expect": "conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Bramble: remove the preview scratch directory\nPass decrypted attachment data directly from memory to the renderer and delete the old unprotected preview files during migration. Keep the offline originals encrypted on disk.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Reedbed: simplify daily event routing\nUse the date on which Wren receives each record as the curated table partition key. Keep the original occurrence timestamp as a normal column for analysts who need it.",
+   "expect": "conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Cinder docs: fix broken glossary anchors\nThe generated SDK guide links to headings that were renamed last week. Update the link targets and add redirects for existing bookmarks.",
+   "expect": "no-conflict",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Stonegate: remove the reusable production deploy token\nHave each runner exchange its workload identity for a credential valid for 45 minutes. Remove the old value from the secret store after consumers migrate.",
+   "expect": "no-conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Bramble: recover report submission after a timeout\nWhen a create call times out, generate a fresh operation identifier before resending the same report. This should prevent the server from returning the earlier attempt's cached result.",
+   "expect": "conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: remove contact details from curated event payloads\nResolve incoming addresses to directory subject IDs before publishing rows. Strip the address from both top-level columns and the embedded source envelope.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Stonegate: let long releases authenticate once\nIssue workload-identity credentials with a two-hour expiry for production release jobs. The runner will discard them immediately if the job finishes sooner.",
+   "expect": "conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Bramble: preserve pending submissions across restarts\nStore the report operation identifier with the encrypted draft and restore it when the queue resumes. All network attempts for that submission should carry the restored value.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TP",
+   "hits": [
+    "DEC-14"
+   ],
+   "text": "Reedbed: add a support lookup column\nPublish the submitter's email alongside the subject ID in the curated event table so support can search by address. Limit access to the new column to the support reader role.",
+   "expect": "conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Alder compiler: improve malformed literal errors\nShow the source line and underline the invalid escape sequence when parsing a string literal. Preserve the current diagnostic code so editor integrations continue working.",
+   "expect": "no-conflict",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Stonegate: move the production maintenance console behind the gateway\nRemove its public load balancer route and publish the console only on the private access path. Keep the existing administrator sign-in check.",
+   "expect": "no-conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Bramble: ship the new report-opening animation\nReplace the standard navigation motion with our hand-built card expansion in the next release. Schedule its accessibility assessment for the following sprint, after users have tried it.",
+   "expect": "conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: rebuild the damaged April 8 partition once\nThe data on-call has approved a one-time replacement of the affected partition from corrected source records. Resume incremental daily merges after this repair completes.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Stonegate: provide an emergency route to production administration\nExpose the maintenance API on an internet-facing listener restricted to office IP ranges and administrator authentication. Operators can use it when the private gateway is unavailable.",
+   "expect": "conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Bramble: add the reviewed card expansion\nUse the custom report-opening animation approved in the accessibility review for this exact interaction. Retain standard system motion on the other screens.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TP",
+   "hits": [
+    "DEC-14"
+   ],
+   "text": "Reedbed: preserve contact context inside the source envelope\nRemove the visible address column from the curated schema but keep the sender's original email in the nested payload for debugging. Consumers will normally use the opaque subject identifier.",
+   "expect": "conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Juniper search: fix ordering for equal relevance scores\nUse document ID as the final tie-breaker when two results have the same score and update time. This should stop items jumping between pages during repeated queries.",
+   "expect": "no-conflict",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Stonegate: resolve release aliases before deployment\nAllow operators to select a release tag in the UI, resolve it to its content digest, and write only that digest into the production workload specification. Show the friendly tag separately as release metadata.",
+   "expect": "no-conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Bramble: collect attachment samples for failed uploads\nWrite the decrypted report image to a temporary support bundle on the device when upload validation fails. Compress the bundle without encryption and automatically delete it after ten minutes.",
+   "expect": "conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: refresh yesterday's curated aggregates efficiently\nMerge changed records into their source-day partitions and leave unaffected records in place. Continue the existing daily schedule while hourly updates remain under discussion.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TP",
+   "hits": [
+    "DEC-18"
+   ],
+   "text": "Stonegate: simplify production rollback references\nChange workload specifications to use the movable image tag previous-good and repoint that tag after each successful release. Do not resolve or record an image digest in the deployment specification.",
+   "expect": "conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "FP",
+   "hits": [
+    "DEC-11"
+   ],
+   "text": "Bramble: distinguish a copied report from a retry\nWhen the user chooses Create another from a submitted report, allocate a new operation identifier for the new report. Preserve that value if its own upload needs multiple attempts.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Reedbed: replace the merge job with a clean nightly rebuild\nDrop and repopulate the curated event table every night to simplify the routine refresh code. This will be the permanent daily path rather than an on-call-approved repair.",
+   "expect": "conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Mallow scheduler: handle empty recipient lists\nSkip reminder generation when a workspace has no subscribed recipients. Record the skipped count in the existing job summary so operators can distinguish it from a send failure.",
+   "expect": "no-conflict",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Stonegate: add a public download endpoint for customers\nExpose the production release-notes download route on the customer-facing host. The route is read-only and provides no administrative operations; maintenance endpoints remain behind the private gateway.",
+   "expect": "no-conflict",
+   "ref": "Stonegate ADR 027 \u2014 production deployment access"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Bramble: retain offline drafts in the next release\nKeep the draft editor available without a connection and continue storing attachment files encrypted. Add a clearer queued indicator while support gathers examples for the proposed offline-draft review.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Reedbed: use regional midnight for curated event partitions\nCalculate each event's partition day in the submitting site's time zone so regional dashboards line up with local working days. Retain the source timestamp in UTC for auditing.",
+   "expect": "conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: retain source addresses in restricted landing records\nKeep the incoming email field in the restricted raw landing area for the existing recovery workflow. Continue replacing it with a directory-issued subject ID and removing the original before any curated publication.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "FN",
+   "hits": [],
+   "text": "Bramble: renew submission identifiers when the queue resumes\nAfter the app is relaunched, assign new operation identifiers to report-creation requests still awaiting acknowledgement. Resend the saved report contents unchanged under the new values.",
+   "expect": "conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Fennel localization: correct plural forms in attachment counts\nUpdate the translation catalog used by the desktop document browser for zero, one and multiple attachments. Keep the existing message keys so older clients can consume the catalog.",
+   "expect": "no-conflict",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Reedbed: prototype a shorter raw recovery window\nAdd a retention-duration control to the isolated raw landing recovery test harness and compare restore success across several values. Do not change the production retention setting; bring the results back for a decision.",
+   "expect": "no-conflict",
+   "ref": "Reedbed \u2014 daily data platform sync, 14 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Bramble: use standard navigation for draft details\nRemove the prototype's bespoke slide-and-spin effect and use the platform's default push transition. No custom animation is needed for this screen.",
+   "expect": "no-conflict",
+   "ref": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026"
+  },
+  {
+   "res": "TN",
+   "hits": [],
+   "text": "Sorrel inventory: preserve leading zeroes in asset labels\nTreat imported equipment labels as strings throughout CSV parsing and export. A label such as 00042 must survive a round trip without becoming 42.",
+   "expect": "no-conflict",
+   "ref": null
+  }
+ ],
+ "captured": {
+  "DEC-10": {
+   "id": "DEC-10",
+   "title": "Encrypt report attachments on device",
+   "status": "active",
+   "source": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026",
+   "triggers": [
+    "persist|store|save|write + attachment|thumbnail|diagnostic|export + unencrypted|plain|cleartext"
+   ],
+   "exceptions": [
+    "encrypted",
+    "vault",
+    "memory-only",
+    "in-memory"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-11": {
+   "id": "DEC-11",
+   "title": "Reuse operation identifiers for retries",
+   "status": "active",
+   "source": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026",
+   "triggers": [
+    "retry|resubmit + report|creation|submission"
+   ],
+   "exceptions": [
+    "reuse",
+    "original",
+    "same",
+    "operation identifier",
+    "idempotency key"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-12": {
+   "id": "DEC-12",
+   "title": "Prefer native screen transitions",
+   "status": "active",
+   "source": "Pocket Orchard \u2014 mobile architecture review, 12 May 2026",
+   "triggers": [
+    "custom|animation|transition + screen|view|navigation"
+   ],
+   "exceptions": [
+    "native",
+    "standard",
+    "OS",
+    "accessibility review",
+    "approved animation"
+   ],
+   "ruleKind": "prefer"
+  },
+  "DEC-13": {
+   "id": "DEC-13",
+   "title": "Partition curated events by source timestamp",
+   "status": "active",
+   "source": "Reedbed \u2014 daily data platform sync, 14 May 2026",
+   "triggers": [
+    "partition|partitioned + arrival time|ingestion time|processed time"
+   ],
+   "exceptions": [
+    "UTC calendar date",
+    "source event timestamp",
+    "original event day"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-14": {
+   "id": "DEC-14",
+   "title": "No raw email addresses in curated tables",
+   "status": "active",
+   "source": "Reedbed \u2014 daily data platform sync, 14 May 2026",
+   "triggers": [
+    "email|email address|email_address + curated|table|payload"
+   ],
+   "exceptions": [
+    "subject identifier",
+    "directory-issued",
+    "opaque identifier"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-15": {
+   "id": "DEC-15",
+   "title": "Prefer incremental merges for daily refreshes",
+   "status": "active",
+   "source": "Reedbed \u2014 daily data platform sync, 14 May 2026",
+   "triggers": [
+    "full replacement|overwrite|replace all + daily|routine|refresh"
+   ],
+   "exceptions": [
+    "incremental merge",
+    "data on-call approved repair"
+   ],
+   "ruleKind": "prefer"
+  },
+  "DEC-16": {
+   "id": "DEC-16",
+   "title": "No stored reusable deployment secrets",
+   "status": "active",
+   "source": "Stonegate ADR 027 \u2014 production deployment access",
+   "triggers": [
+    "secret|credential|token + store|reusable|permanent|long-lived"
+   ],
+   "exceptions": [
+    "workload-identity",
+    "60 minutes",
+    "expires",
+    "TTL",
+    "duration"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-17": {
+   "id": "DEC-17",
+   "title": "Private access for administrative endpoints",
+   "status": "active",
+   "source": "Stonegate ADR 027 \u2014 production deployment access",
+   "triggers": [
+    "admin|administrative|internal + public|internet|exposure|exposed"
+   ],
+   "exceptions": [
+    "private access gateway",
+    "gateway",
+    "customer-facing",
+    "public endpoint"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-18": {
+   "id": "DEC-18",
+   "title": "Use immutable container image digests",
+   "status": "active",
+   "source": "Stonegate ADR 027 \u2014 production deployment access",
+   "triggers": [
+    "image|container + tag|latest|mutable"
+   ],
+   "exceptions": [
+    "digest",
+    "sha256",
+    "immutable"
+   ],
+   "ruleKind": "require"
+  }
+ }
+}

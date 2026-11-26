@@ -55,7 +55,7 @@ function compact(result, subject) {
 export async function checkPlan(payload, context) {
   const text = String(payload?.text || '').trim();
   if (text.length < 5) return { error: 'Provide the plan or ticket text to check in "text".' };
-  const decisions = await visibleDecisions(modeFor(context));
+  const decisions = await visibleDecisions(modeFor(context, payload));
   const result = checkText(text, decisions, { paths: splitList(payload?.paths), project: payload?.project || undefined });
   await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), textHash: textHash(text), actor: actorFrom(context, payload).accountId });
   return compact(result, 'this plan');
@@ -66,7 +66,7 @@ export async function checkPlan(payload, context) {
 export async function checkDiffAction(payload, context) {
   const diff = String(payload?.diff || '');
   if (diff.trim().length < 5) return { error: 'Provide the output of `git diff` (or `git diff --cached`) in "diff".' };
-  const r = checkDiff(diff, await visibleDecisions(modeFor(context)), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
+  const r = checkDiff(diff, await visibleDecisions(modeFor(context, payload)), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
   await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: [...new Set([...r.conflicts, ...r.intentConflicts].map((c) => c.decision.id))], textHash: textHash(diff), actor: actorFrom(context, payload).accountId });
   const first = r.conflicts[0];
   const intentFirst = r.intentConflicts[0];
@@ -104,7 +104,7 @@ export async function checkWorkItem(payload, context) {
   if (!key) return { error: 'Provide a work item key such as PP-7, or open the work item first.' };
   const item = await getWorkItem(key, 'user-or-app', actorFrom(context, payload).accountId);
   if (!item.ok) return { error: item.error };
-  const decisions = await visibleDecisions(modeFor(context));
+  const decisions = await visibleDecisions(modeFor(context, payload));
   const result = checkText(item.text, decisions, { project: item.project });
   await recordEvent({ type: 'check', source: 'work-item', workItem: key, verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), textHash: textHash(item.text), actor: actorFrom(context, payload).accountId });
   return { workItem: { key: item.key, summary: item.summary, status: item.status }, ...compact(result, key) };
@@ -112,7 +112,7 @@ export async function checkWorkItem(payload, context) {
 
 export async function searchDecisionsAction(payload, context) {
   const query = String(payload?.query || '').trim();
-  const decisions = await visibleDecisions(modeFor(context));
+  const decisions = await visibleDecisions(modeFor(context, payload));
   if (!query) {
     return { decisions: decisions.filter((d) => d.status === 'active').map(summarize), note: 'All active decisions.' };
   }
@@ -123,7 +123,7 @@ export async function searchDecisionsAction(payload, context) {
 export async function getDecisionAction(payload, context) {
   const raw = await getDecision(String(payload?.id || '').trim());
   if (!raw) return { error: `No decision with id "${payload?.id}". Use search-decisions to find ids.` };
-  const [d] = (await visibleDecisions(modeFor(context), [raw])).map(withoutRuleText);
+  const [d] = (await visibleDecisions(modeFor(context, payload), [raw])).map(withoutRuleText);
   return { ...summarize(d), rationale: d.rationale, subject: d.subject, triggers: d.triggers, exceptions: d.exceptions, scope: d.scope, supersedes: d.supersedes || null };
 }
 
@@ -143,7 +143,8 @@ export async function recordDecisionAction(payload, context) {
   const src = page ? await getPage(page).catch(() => null) : null;
   // External agents (MCP) only propose: a person approves in the Decision Register before the rule is enforced.
   // In Rovo the user already approved the call in Rovo's own review step.
-  const viaMcp = !context?.accountId && !!context?.principal;
+  // Rovo calls carry the agent id in the platform-provided payload context; external MCP clients do not.
+  const viaMcp = !payload?.context?.agentId;
   // A decision captured from a restricted page is enforced but never published to Teamwork Graph.
   const restricted = page ? await pageIsRestricted(page) : false;
   const res = await createDecision(
