@@ -98,7 +98,7 @@ export async function checkWorkItem(payload, context) {
   if (!item.ok) return { error: item.error };
   const decisions = await visibleDecisions(modeFor(context));
   const result = checkText(item.text, decisions, { project: item.project });
-  await recordEvent({ type: 'check', source: 'work-item', workItem: key, verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
+  await recordEvent({ type: 'check', source: 'work-item', workItem: key, verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), textHash: textHash(item.text), actor: actorFrom(context, payload).accountId });
   return { workItem: { key: item.key, summary: item.summary, status: item.status }, ...compact(result, key) };
 }
 

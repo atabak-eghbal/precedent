@@ -259,36 +259,57 @@ export async function recordAck(workItem, decisionId, reason, actor, kind = 'pro
 //   falsePositives  flags dismissed as "not a conflict"
 export async function decisionStats() {
   const events = (await listByPrefix(EVT_PREFIX)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  const active = new Set((await listDecisions()).filter((d) => d.status === 'active').map((d) => d.id));
   const flaggedBy = {}; // decision -> Set of "item:KEY" / "text:HASH"
-  const latest = {}; // work item -> latest list of conflicting decisions
+  const flaggedText = {}; // "KEY|DEC" -> text fingerprint when it was flagged
+  const latest = {}; // work item -> { conflicts, textHash } of its latest check
   const excused = new Set(); // "KEY|DEC" acknowledged or dismissed
-  const stats = {};
-  const s = (id) => (stats[id] = stats[id] || { flagged: 0, corrected: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 });
+  const proceeded = {};
+  const dismissed = {};
+  const asked = {};
+  const add = (map, id, k) => (map[id] = map[id] || new Set()).add(k);
   for (const e of events) {
     if (e.type === 'check') {
       const subject = e.workItem ? `item:${e.workItem}` : `text:${e.textHash || e.at}`;
-      for (const id of e.conflicts || []) (flaggedBy[id] = flaggedBy[id] || new Set()).add(subject);
-      if (e.workItem) latest[e.workItem] = e.conflicts || [];
+      for (const id of e.conflicts || []) {
+        add(flaggedBy, id, subject);
+        if (e.workItem) flaggedText[`${e.workItem}|${id}`] = e.textHash || null;
+      }
+      if (e.workItem) latest[e.workItem] = { conflicts: e.conflicts || [], textHash: e.textHash || null };
     } else if (e.type === 'acknowledged') {
-      s(e.decisionId).proceeded++;
+      add(proceeded, e.decisionId, e.workItem);
       excused.add(`${e.workItem}|${e.decisionId}`);
     } else if (e.type === 'false-positive') {
-      s(e.decisionId).falsePositives++;
+      add(dismissed, e.decisionId, e.workItem);
       excused.add(`${e.workItem}|${e.decisionId}`);
-    } else if (e.type === 'asked-owner') s(e.decisionId).askedOwner++;
+    } else if (e.type === 'asked-owner') add(asked, e.decisionId, e.workItem);
   }
-  for (const [id, subjects] of Object.entries(flaggedBy)) {
-    s(id).flagged = subjects.size;
-    for (const sub of subjects) {
+  const ids = new Set([...Object.keys(flaggedBy), ...Object.keys(proceeded), ...Object.keys(dismissed), ...Object.keys(asked)]);
+  const stats = {};
+  for (const id of ids) {
+    let corrected = 0;
+    for (const sub of flaggedBy[id] || []) {
       if (!sub.startsWith('item:')) continue;
       const key = sub.slice(5);
-      if (latest[key] && !latest[key].includes(id) && !excused.has(`${key}|${id}`)) s(id).corrected++;
+      const now = latest[key];
+      const then = flaggedText[`${key}|${id}`];
+      // A correction: the work item was edited after it was flagged, the decision is still in force, the latest check
+      // no longer conflicts, and nobody dismissed it or proceeded anyway.
+      if (now && active.has(id) && !now.conflicts.includes(id) && then && now.textHash && now.textHash !== then && !excused.has(`${key}|${id}`)) corrected++;
     }
+    stats[id] = {
+      flagged: flaggedBy[id]?.size || 0,
+      corrected,
+      proceeded: proceeded[id]?.size || 0,
+      falsePositives: dismissed[id]?.size || 0,
+      askedOwner: asked[id]?.size || 0,
+      open: 0,
+    };
   }
   for (const k of await keysByPrefix(FLAG_PREFIX)) {
     const id = k.slice(FLAG_PREFIX.length);
     const n = ((await kvs.get(k)) || []).length;
-    if (n) s(id).open = n;
+    if (n) (stats[id] = stats[id] || { flagged: 0, corrected: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 }).open = n;
   }
   return stats;
 }
@@ -298,7 +319,7 @@ export async function decisionStats() {
 export async function listAcks(workItem, text = null) {
   const acks = await listByPrefix(`${ACK_PREFIX}${workItem}:`);
   const h = text == null ? null : textHash(text);
-  return Object.fromEntries(acks.filter((a) => !h || !a.textHash || a.textHash === h).map((a) => [a.decisionId, a]));
+  return Object.fromEntries(acks.filter((a) => !h || a.textHash === h).map((a) => [a.decisionId, a]));
 }
 
 export async function listEvents({ decisionId, workItem } = {}) {

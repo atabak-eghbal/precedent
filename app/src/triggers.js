@@ -3,7 +3,7 @@
 import { route } from '@forge/api';
 import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags, resetDemo } from './store.js';
+import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags, resetDemo, textHash } from './store.js';
 import { setupDemo, getDemoState, relinkSources, routeDemoOwners } from './demo.js';
 import { syncAll, syncOne, getConnection, indexStatus, removeDocuments } from './connector.js';
 import { previewRule } from './preview.js';
@@ -48,7 +48,7 @@ export async function checkAndLabel(issueKey, { force = false } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(summary),
     });
-    await recordEvent({ type: 'check', source: 'automatic', workItem: item.key, verdict: result.verdict, conflicts: open });
+    await recordEvent({ type: 'check', source: 'automatic', workItem: item.key, verdict: result.verdict, conflicts: open, textHash: textHash(item.text) });
   }
   // Keep each decision's list of flagged work items current, and republish the decisions whose list changed.
   try {
@@ -102,7 +102,10 @@ export async function devTrigger(request) {
     else if (action === 'reset-demo') out = await fullReset();
     else if (action === 'restricted') out = { restricted: await (await import('./atlassian.js')).pageIsRestricted(q.page?.[0]) };
     else if (action === 'set-restricted') out = await (await import('./store.js')).saveDecisionPatch(q.id?.[0], { restricted: q.value?.[0] === '1' }).then((d) => ({ id: d?.id, restricted: d?.restricted }));
-    else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
+    else if (action === 'set-summary') {
+      const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { summary: q.summary?.[0] } }) });
+      out = { status: res.status };
+    } else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
       await clearFlags();
