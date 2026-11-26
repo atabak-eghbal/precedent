@@ -15,7 +15,7 @@ const DIFF = `diff --git a/web/src/cart/persist.ts b/web/src/cart/persist.ts
 `;
 
 test('parses added lines with their new line numbers', () => {
-  const [f] = parseDiff(DIFF);
+  const [f] = parseDiff(DIFF).files;
   assert.equal(f.path, 'web/src/cart/persist.ts');
   assert.deepEqual(f.added.map((l) => l.n), [11, 12]);
 });
@@ -40,4 +40,27 @@ test('path scopes apply per file', () => {
   const outScope = `--- a/tools/x.ts\n+++ b/tools/x.ts\n@@ -1 +1,2 @@\n+import { MongoClient } from 'mongodb';\n`;
   assert.equal(checkDiff(inScope, scoped).verdict, 'conflict');
   assert.equal(checkDiff(outScope, scoped).verdict, 'clear');
+});
+
+test('removing a forbidden thing complies; removing a protected v1 endpoint conflicts', () => {
+  const removeLs = `--- a/web/cart.ts\n+++ b/web/cart.ts\n@@ -3,2 +3,1 @@\n-  localStorage.setItem('cart', JSON.stringify(cart));\n   return cart;\n`;
+  assert.notEqual(checkDiff(removeLs, SEED_DECISIONS).verdict, 'conflict');
+  const removeV1 = `--- a/api/routes.ts\n+++ b/api/routes.ts\n@@ -10,2 +10,1 @@\n-// v1 endpoint: GET /v1/customers/search\n-router.get('/v1/customers/search', searchCustomers);\n   export default router;\n`;
+  const r = checkDiff(removeV1, SEED_DECISIONS);
+  assert.equal(r.verdict, 'conflict');
+  assert.equal(r.conflicts[0].decision.id, 'DEC-4');
+  assert.equal(r.conflicts[0].evidence[0].kind, 'removed');
+});
+
+test('a conflicting intent makes the verdict a conflict', () => {
+  const d = `--- a/x.ts\n+++ b/x.ts\n@@ -1 +1,2 @@\n+export const ok = 1;\n`;
+  assert.equal(checkDiff(d, SEED_DECISIONS, { intent: 'Store the guest cart in localStorage' }).verdict, 'conflict');
+});
+
+test('a violation deep in a long file is still found', () => {
+  const filler = Array.from({ length: 6000 }, (_, i) => `+const v${i} = ${i};`).join('\n');
+  const d = `--- a/big.ts\n+++ b/big.ts\n@@ -0,0 +1,6001 @@\n${filler}\n+localStorage.setItem('cart', JSON.stringify(cart));\n`;
+  const r = checkDiff(d, SEED_DECISIONS);
+  assert.equal(r.verdict, 'conflict');
+  assert.equal(r.conflicts[0].evidence[0].line, 6001);
 });

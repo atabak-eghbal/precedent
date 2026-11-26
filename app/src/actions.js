@@ -64,19 +64,23 @@ export async function checkDiffAction(payload, context) {
   const r = checkDiff(diff, await listDecisions(), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
   await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: r.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
   const first = r.conflicts[0];
+  const intentFirst = r.intentConflicts[0];
   return {
     headline: first
-      ? `CONFLICT: this change goes against ${first.decision.id} "${first.decision.title}" at ${first.evidence[0].file || 'line'}:${first.evidence[0].line}.`
+      ? `CONFLICT: this change goes against ${first.decision.id} "${first.decision.title}" at ${first.evidence[0].file || 'line'}:${first.evidence[0].line}${first.evidence[0].kind === 'removed' ? ' (removed line)' : ''}.`
+      : intentFirst
+        ? `CONFLICT: the stated intent goes against ${intentFirst.decision.id} "${intentFirst.decision.title}".`
       : r.verdict === 'related'
         ? 'NO CONFLICT: the change touches recorded decisions but appears to comply.'
         : `CLEAR: no recorded decision applies to the ${r.linesChecked} added lines in ${r.filesChecked} files.`,
     verdict: r.verdict,
-    conflicts: r.conflicts.map((c) => ({ ...c.decision, evidence: c.evidence.map((e) => `${e.file || 'snippet'}:${e.line}  ${e.code}`) })),
+    conflicts: r.conflicts.map((c) => ({ ...c.decision, evidence: c.evidence.map((e) => `${e.file || 'snippet'}:${e.line}${e.kind === 'removed' ? ' (removed line)' : ''}  ${e.code}`) })),
     intentConflicts: r.intentConflicts.map((c) => ({ id: c.decision.id, title: c.decision.title, evidence: c.evidence })),
     compliant: r.compliant.map((d) => ({ id: d.id, title: d.title })),
     filesChecked: r.filesChecked,
     linesChecked: r.linesChecked,
-    guidance: first
+    truncated: r.truncated ? 'The diff was longer than 400,000 characters; only the first part was checked. Check large changes file by file.' : undefined,
+    guidance: first || intentFirst
       ? 'Do not commit this change. Rewrite the flagged lines to comply with the decision, or ask its owner to supersede it. Cite the decision id and file:line.'
       : 'No recorded decision blocks this change.',
   };
