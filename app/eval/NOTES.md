@@ -4,13 +4,13 @@ Every set is committed before its first run. A set stops being blind once its fa
 
 | Run | Commit | Set | Precision (95% CI) | Recall (95% CI) | All correct | Blind? |
 |---|---|---|---|---|---|---|
-| 1 | b6db8c4 | heldout.json (30, written by the developer) | 0.91 (0.62-0.98) | 0.62 (0.39-0.82) | 22/30 | yes |
-| 2 | 7fc4bb3 | heldout.json after three general fixes | 1.00 | 0.94 | 28/30 | no |
-| 3 | 0a5f4a3 | heldout-2.json (37, blind case writer) | 0.90 | 0.47 | 25/37 | yes |
-| 4 | fda8d04 | heldout / heldout-2 after paired-term rules | 1.00 / 1.00 | 1.00 / 1.00 | 30/30, 37/37 | no |
-| **5** | **0156196** | **heldout-3.json (40, second blind case writer)** | **0.94 (0.73-0.99)** | **0.80 (0.58-0.92)** | **33/40** | **yes** |
+| 1 | d0d61fc | heldout.json (30, written by the developer) | 0.91 (0.62-0.98) | 0.62 (0.39-0.82) | 22/30 | yes |
+| 2 | 9fbc79b | heldout.json after three general fixes | 1.00 | 0.94 | 28/30 | no |
+| 3 | 4eace29 | heldout-2.json (37, blind case writer) | 0.90 | 0.47 | 25/37 | yes |
+| 4 | 01c7c79 | heldout / heldout-2 after paired-term rules | 1.00 / 1.00 | 1.00 / 1.00 | 30/30, 37/37 | no |
+| **5** | **faf23a8** | **heldout-3.json (40, second blind case writer)** | **0.94 (0.73-0.99)** | **0.80 (0.58-0.92)** | **33/40** | **yes** |
 
-| 6 | 8627b21 | heldout-3 regression check after review fixes; negatives-dev.json (13, from a review, not blind) | 0.94 / - | 0.85 / - | 34/40, 13/13 | no new tuning on heldout-3 |
+| 6 | e8cf565 | heldout-3 regression check after review fixes; negatives-dev.json (13, from a review, not blind) | 0.94 / - | 0.85 / - | 34/40, 13/13 | no new tuning on heldout-3 |
 
 Run 5 is the headline: the current matcher on 40 cases nobody tuned for. heldout-3 is not used for tuning.
 

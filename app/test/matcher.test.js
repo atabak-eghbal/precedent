@@ -66,7 +66,7 @@ test('search finds decisions by topic and id', () => {
   assert.equal(searchDecisions('which database should new services use', SEED_DECISIONS)[0].decision.id, 'DEC-1');
 });
 
-// Regressions found by the first held-out run (b6db8c4): word splitting, -ly stemming, negation window.
+// Regressions found by the first held-out run (d0d61fc): word splitting, -ly stemming, negation window.
 test('camelCase-split words still match single-word triggers (CouchDB, NoSQL)', () => {
   assert.equal(checkText('Use CouchDB for receipts', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-1');
   assert.equal(checkText('Pick a NoSQL store for reviews', SEED_DECISIONS).conflicts[0]?.decision.id, 'DEC-1');
