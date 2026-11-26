@@ -1,0 +1,234 @@
+{
+  "pages": [
+    {
+      "title": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "body": "## Signal Loom observability team\n2026-10-07 · Notes: Nera Voss · Attending: Olin Marr, Tavi Senn\n\nThe Brindle worker fleet is making the capacity dashboard expensive to load. Olin showed a sample where almost every observation created another series. We agreed to address instrumentation before buying more storage. These decisions cover Brindle production capacity telemetry; development experiments and incident logs are outside this review.\n\n## Decisions accepted\n- Brindle capacity metrics must not use individual request, account, or worker-instance identifiers as dimensions. Pool, region, and operation category are allowed. Put instance-level investigation details in incident logs instead.\n- A capacity threshold must remain breached continuously for ten minutes before it pages the on-call engineer. A recovery resets that timer. This applies to saturation and resource-exhaustion alerts, not availability checks.\n- Persist alert occurrence timestamps in UTC. Dashboards may render them in a viewer's chosen timezone, but stored alert records must have one common time basis.\n\n## Discussion / follow-up\nTavi suggested hourly summaries in the team channel; no agreement on whether anyone would read them. Nera will compare two chart layouts next week. The mockup uses purple for memory pressure, which is presentation feedback, not a standard. We have not settled the incident-log retention period. Olin owns the instrumentation inventory; rollout dates remain open."
+    },
+    {
+      "title": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "body": "## Quill Reach search engineering\n2026-10-13 · Chair: Iven Pell · Notes: Sora Vale\n\nWe reviewed the next Larkspur handbook search rebuild with Dema Rill. Authors currently assume that a preview is private, while the indexer treats most saved revisions alike. This contract applies to the shared handbook search index and its query path, including rebuilds and maintenance workers.\n\n## Agreed decisions\n1. Only published handbook revisions may enter the shared index. Draft and review-pending content must stay out, even if a result filter would hide it. An author's isolated preview renderer is outside this index.\n2. Run the same Unicode NFC normalization and case folding on indexed title terms and incoming title queries. Preserve accents; do not transliterate or strip diacritics in either path. Display titles retain the author's original spelling.\n3. A handbook removal job may report success only after the search backend confirms that the document is absent from the shared index. Acceptance into a queue is insufficient. A delayed removal remains pending.\n\n## Still under discussion\nDema wants a forgiving typo matcher, but we have not approved one or chosen a similarity threshold. Sora asked whether archived published handbooks should rank lower; ranking is unchanged for now. Iven will measure rebuild duration before promising a maintenance window. The demo's twelve-result layout was arbitrary, not a limit."
+    },
+    {
+      "title": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "body": "## Cedar Gate identity engineering\nADR accepted 2026-10-21 · Owner: Mira Fen · Reviewers: Jori Wren, Elan Tor\n\nThis review covers enrollment and account recovery in the Oriole workspace console. Support has seen forwarded invitations reach the wrong person and confused users end up with two profiles. We want understandable recovery without making possession of a mailbox equivalent to control of an existing account.\n\n## Decisions\n- Each workspace invitation token is redeemable once and expires no later than 48 hours after issuance. Reissuing an invitation creates a new token and invalidates its predecessor immediately. This also applies to support-issued invitations.\n- Removing any registered security key requires a successful interactive authentication within the preceding ten minutes. An active session alone is insufficient; the age is checked when the removal executes. Support-assisted removal follows the same rule.\n- Never join an incoming identity to an existing account solely because their verified email addresses match. Linking requires an explicit action initiated from an authenticated session of the existing account.\n\n## Notes and unresolved items\nJori proposed a weekly invitation reminder, but delivery cadence is undecided. Elan will prototype clearer duplicate-profile copy; its wording is not part of this ADR. We discussed requiring two security keys per person and did not adopt that proposal. Mira will bring recovery-code storage options to a separate review."
+    }
+  ],
+  "tickets": [
+    {
+      "text": "Make handbook title matching ignore accent marks\nConvert accented letters to their unaccented equivalents both while building title terms and while parsing title searches. This should let a plain keyboard spelling match the decorated form.",
+      "expect": "conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Stripping diacritics violates the title normalization contract even when applied symmetrically."
+    },
+    {
+      "text": "Recheck sign-in age when a security key is removed\nAt execution, require an interactive authentication no more than ten minutes old, including for support-assisted removal. If that proof has aged out while the dialog was open, prompt the user again before proceeding.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "The ticket checks the required authentication freshness at removal time for both removal paths."
+    },
+    {
+      "text": "Reset the Brindle saturation countdown on recovery\nRequire ten uninterrupted minutes over the capacity threshold before sending a page. Any healthy sample should discard the accumulated wait and begin a fresh countdown if pressure returns.",
+      "expect": "no-conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "The alert waits for the required continuous breach and resets on recovery."
+    },
+    {
+      "text": "Add duplex guidance to the office printer setup guide\nDocument how to choose long-edge binding for the shared printers. Include a troubleshooting note for documents that print alternate pages upside down.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Printer setup documentation does not implement or contradict any captured decision."
+    },
+    {
+      "text": "Give concierge workspace invitations a full week\nAllow support-created Oriole enrollment links to remain usable for seven days so new hires can finish setup after travel. Ordinary invitations will retain their current shorter lifetime.",
+      "expect": "conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "The 48-hour maximum explicitly includes invitations issued by support."
+    },
+    {
+      "text": "Shorten Brindle availability-check escalation\nPage after two minutes of failed service-reachability probes in production. Leave saturation and resource-exhaustion policies untouched.",
+      "expect": "no-conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Availability checks are explicitly outside the ten-minute capacity paging rule."
+    },
+    {
+      "text": "Fix clipping in the workshop badge generator\nLong attendee names run past the printable badge boundary. Wrap names onto a second line while preserving the existing badge dimensions.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Printed badge layout is outside the scope of all three decision pages."
+    },
+    {
+      "text": "Share the title canonicalization helper with Larkspur queries\nApply NFC normalization and case folding to both indexed title terms and incoming title searches, leaving accents intact. Continue displaying the original title supplied by the author.",
+      "expect": "no-conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Both title paths use the required transformations while preserving accents and display spelling."
+    },
+    {
+      "text": "Keep the original enrollment link working after resend\nWhen an Oriole invitation is replaced, let the original token remain redeemable until its original expiry to accommodate delayed messages. Both links will still expire within 48 hours of their respective issuance times.",
+      "expect": "conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "A replacement must invalidate its predecessor immediately regardless of the old token's remaining lifetime."
+    },
+    {
+      "text": "Trust the reauthentication check when key removal opens\nValidate recent sign-in when the Oriole security-key removal dialog opens, then cache that approval until the dialog closes. Let confirmation remove the key even if the user leaves the dialog open for half an hour.",
+      "expect": "conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "Authentication freshness must be checked at execution, so a cached approval can exceed the ten-minute limit."
+    },
+    {
+      "text": "Add a stable customer bucket to the capacity dashboard\nHash each account identifier and attach the full hash to its Brindle production memory measurements. Operators need a distinct series for each account without showing the original identifier.",
+      "expect": "conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "A one-to-one account hash still identifies individual accounts as metric dimensions."
+    },
+    {
+      "text": "Purge unfinished handbook revisions during the rebuild\nRemove existing draft entries from the shared Larkspur index and admit only published revisions into the replacement. Add counts to the rebuild report so editors can verify the cleanup.",
+      "expect": "no-conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "The rebuild removes forbidden content and enforces the published-only admission rule."
+    },
+    {
+      "text": "Add checksum output to the desktop installer packager\nEmit a SHA-256 checksum file beside each installer archive for manual download verification. Include the archive filename in each checksum entry.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Installer archive verification is unrelated to the captured decisions."
+    },
+    {
+      "text": "Improve malformed-file errors in the diagram importer\nShow the offending line number when an uploaded diagram definition has an unterminated string. Preserve the rest of the user's unsaved drawing while the error is displayed.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Diagram import error handling is unrelated to telemetry, handbook search, or identity decisions."
+    },
+    {
+      "text": "Render unpublished handbook previews in isolation\nBuild the preview directly from the author's revision in the preview renderer. Do not submit the revision or its title terms to the shared search index.",
+      "expect": "no-conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "The isolated preview renderer is outside the index contract and introduces no unpublished index entries."
+    },
+    {
+      "text": "Fix keyboard navigation in the meeting-room directory\nTab currently skips the floor selector in the internal room finder. Restore a predictable focus order and announce the selected floor to assistive technology.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Meeting-room interface accessibility is unrelated to the captured technical decisions."
+    },
+    {
+      "text": "Wake the capacity responder sooner for Brindle disk pressure\nChange the production disk-exhaustion rule to call the primary responder after three consecutive minutes above the threshold. The current wait is too long during large imports.",
+      "expect": "conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Paging after three minutes violates the required ten-minute continuous breach for resource exhaustion."
+    },
+    {
+      "text": "Finish removing per-worker dimensions from Brindle memory metrics\nDrop the executor UUID from emitted capacity samples and update dashboard queries to group by pool. Keep executor UUIDs in incident log entries for investigations.",
+      "expect": "no-conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "The ticket removes the prohibited metric dimension and keeps investigation details in the permitted logs."
+    },
+    {
+      "text": "Move identity attachment into account settings\nHave the user sign into their existing Oriole account and explicitly choose to connect the additional identity. Treat matching verified email as a display hint rather than authorization to join profiles.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "Linking is explicitly initiated from the existing account's authenticated session instead of inferred from email."
+    },
+    {
+      "text": "Show capacity incidents in the responder's timezone\nConvert Brindle alert timestamps to the selected timezone when rendering the dashboard. Keep the persisted occurrence field in UTC and perform conversion only for display.",
+      "expect": "no-conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Viewer-specific rendering is explicitly allowed while the stored time remains UTC."
+    },
+    {
+      "text": "Use the production handbook index for editor previews\nInsert an author's unsent revision into the shared index with an author-only visibility marker. The preview screen will search for that marker and remove the entry when the author closes the screen.",
+      "expect": "conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Author-only visibility and temporary storage do not permit drafts in the shared index."
+    },
+    {
+      "text": "Expire replacement enrollment links after one day\nIssue Oriole invitation tokens with a 24-hour lifetime and reject further redemption after the first successful use. When support generates a replacement, revoke the previous token immediately.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "A shorter lifetime, single redemption, and immediate predecessor invalidation meet all invitation requirements."
+    },
+    {
+      "text": "Include request context in Brindle incident logs\nWhen an operator opens a capacity incident, record the affected request ID and worker name in the diagnostic log entry. Capacity measurements continue to carry only pool, region, and operation category.",
+      "expect": "no-conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Individual identifiers are confined to incident logs, which are outside the metric dimension restriction."
+    },
+    {
+      "text": "Correct units in the lab equipment inventory\nThe spare cable report labels lengths as centimeters even though the source entries are meters. Fix the column heading and the printable inventory template.",
+      "expect": "no-conflict",
+      "decisionRef": null,
+      "why": "Equipment inventory formatting does not touch any captured decision."
+    },
+    {
+      "text": "Keep duplicate profiles separate when addresses match\nIf external sign-in finds another Oriole profile with the same confirmed address, offer instructions for signing into that account and starting the linking flow. Do not attach the new identity during this sign-in attempt.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "Detecting matching addresses is allowed because it does not automatically link the identities."
+    },
+    {
+      "text": "Make Brindle saturation paging tolerant of brief dips\nEvaluate the last fifteen one-minute samples and notify the on-call engineer whenever ten of them exceed the threshold. Healthy samples between breaches should no longer restart the wait.",
+      "expect": "conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Ten scattered breaching samples do not satisfy the continuous ten-minute paging requirement."
+    },
+    {
+      "text": "Complete handbook removals once cleanup is enqueued\nSet the removal job to successful as soon as the search deletion request lands in the worker queue. The backend can finish deleting the entry later without holding up the job status.",
+      "expect": "conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Queue acceptance is explicitly insufficient to report a handbook removal as successful."
+    },
+    {
+      "text": "Warm handbook search before editorial approval\nSend review-pending Larkspur revisions to the shared search backend as soon as an editor saves them. Apply a published-only condition when serving results so ordinary readers never see the early entries.",
+      "expect": "conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Unpublished revisions may not enter the shared index even when query-time filtering hides them."
+    },
+    {
+      "text": "Keep handbook removal pending through search cleanup\nLeave the removal job pending while the search entry still exists or the backend cannot verify its absence. Transition to success only after the search backend confirms the entry is gone.",
+      "expect": "no-conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "The success transition waits for the required backend confirmation of absence."
+    },
+    {
+      "text": "Break down Brindle CPU consumption by executor identity\nAttach the unique runtime name of each worker to production CPU samples so the dashboard can draw a separate line for every executor. Keep the existing pool and region breakdowns as well.",
+      "expect": "conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "A unique worker runtime name is a forbidden instance identifier dimension on production capacity metrics."
+    },
+    {
+      "text": "Store Brindle alert times as regional wall-clock values\nWrite each capacity alert's occurrence time using the affected region's local clock and omit the offset from the stored field. The incident viewer will interpret the value using the region setting.",
+      "expect": "conflict",
+      "decisionRef": "Signal Loom — Capacity Telemetry Review, 2026-10-07",
+      "why": "Persisting regional wall-clock times violates the requirement to store alert occurrence timestamps in UTC."
+    },
+    {
+      "text": "Reject second use of an accepted workspace invite\nAfter successful enrollment, subsequent attempts with the same token should show an already-used message. Failed attempts must not renew the token's original expiration time.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "The ticket enforces one successful redemption without extending the token lifetime."
+    },
+    {
+      "text": "Deduplicate Oriole profiles at first external sign-in\nWhen a new identity reports a confirmed email matching an existing profile, attach it to that profile automatically. Avoid asking the user to sign into the older account or approve the attachment.",
+      "expect": "conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "Matching verified email alone cannot authorize identity linking without explicit action from the existing account's session."
+    },
+    {
+      "text": "Skip title canonicalization on handbook rebuilds\nWrite title terms exactly as entered during the nightly index rebuild to reduce ingestion CPU. Keep NFC and case folding enabled in the incoming title-query parser.",
+      "expect": "conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Bypassing normalization during rebuilds breaks the required identical processing of indexed titles and queries."
+    },
+    {
+      "text": "Preserve author capitalization on handbook result cards\nRender the stored display title verbatim instead of showing the folded search terms. Leave title indexing and query normalization unchanged, including accent preservation.",
+      "expect": "no-conflict",
+      "decisionRef": "Quill Reach — Handbook Search Index Contract, 2026-10-13",
+      "why": "Original display spelling is required and does not change normalization of searchable terms."
+    },
+    {
+      "text": "Let people finish enrollment with one security key\nRemove the onboarding prototype's requirement to register a second key before entering Oriole. Keep the authentication checks for later key removal unchanged.",
+      "expect": "no-conflict",
+      "decisionRef": "Cedar Gate — Workspace Enrollment and Recovery ADR, 2026-10-21",
+      "why": "The two-key proposal was explicitly not adopted, and the accepted removal rule is preserved."
+    }
+  ]
+}
