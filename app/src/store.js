@@ -205,10 +205,23 @@ export async function saveDecisionPatch(id, patch) {
 
 const MAX_EVENTS = 500;
 
+const FINDING_PREFIX = 'finding:'; // finding:DEC-3:item:PAY-1 / finding:DEC-3:text:<hash>
+const ITEM_PREFIX = 'itemstate:'; // itemstate:PAY-1 -> latest { conflicts, textHash }
+
 export async function recordEvent(evt) {
   const at = new Date().toISOString();
   const key = `${EVT_PREFIX}${at}:${Math.random().toString(36).slice(2, 8)}`;
   await kvs.set(key, { ...evt, at });
+  // Durable findings: the activity log is pruned, the numbers in the Register are not.
+  if (evt.type === 'check') {
+    const subject = evt.workItem ? `item:${evt.workItem}` : `text:${evt.textHash || at}`;
+    for (const id of evt.conflicts || []) {
+      const fk = `${FINDING_PREFIX}${id}:${subject}`;
+      const prev = await kvs.get(fk);
+      await kvs.set(fk, { decisionId: id, subject, firstAt: prev?.firstAt || at, lastAt: at, textHash: evt.textHash || null });
+    }
+    if (evt.workItem) await kvs.set(`${ITEM_PREFIX}${evt.workItem}`, { conflicts: evt.conflicts || [], textHash: evt.textHash || null, at });
+  }
   if (Math.random() < 0.05) await pruneEvents();
 }
 
@@ -266,58 +279,29 @@ export async function recordAck(workItem, decisionId, reason, actor, kind = 'pro
 //   proceeded  conflicts the team accepted with a logged reason
 //   falsePositives  flags dismissed as "not a conflict"
 export async function decisionStats() {
-  const events = (await listByPrefix(EVT_PREFIX)).sort((a, b) => (a.at < b.at ? -1 : 1));
   const active = new Set((await listDecisions()).filter((d) => d.status === 'active').map((d) => d.id));
-  const flaggedBy = {}; // decision -> Set of "item:KEY" / "text:HASH"
-  const flaggedText = {}; // "KEY|DEC" -> text fingerprint when it was flagged
-  const latest = {}; // work item -> { conflicts, textHash } of its latest check
-  const excused = new Set(); // "KEY|DEC" acknowledged or dismissed
-  const proceeded = {};
-  const dismissed = {};
-  const asked = {};
-  const add = (map, id, k) => (map[id] = map[id] || new Set()).add(k);
-  for (const e of events) {
-    if (e.type === 'check') {
-      const subject = e.workItem ? `item:${e.workItem}` : `text:${e.textHash || e.at}`;
-      for (const id of e.conflicts || []) {
-        add(flaggedBy, id, subject);
-        if (e.workItem) flaggedText[`${e.workItem}|${id}`] = e.textHash || null;
-      }
-      if (e.workItem) latest[e.workItem] = { conflicts: e.conflicts || [], textHash: e.textHash || null };
-    } else if (e.type === 'acknowledged') {
-      add(proceeded, e.decisionId, e.workItem);
-      excused.add(`${e.workItem}|${e.decisionId}`);
-    } else if (e.type === 'false-positive') {
-      add(dismissed, e.decisionId, e.workItem);
-      excused.add(`${e.workItem}|${e.decisionId}`);
-    } else if (e.type === 'asked-owner') add(asked, e.decisionId, e.workItem);
-  }
-  const ids = new Set([...Object.keys(flaggedBy), ...Object.keys(proceeded), ...Object.keys(dismissed), ...Object.keys(asked)]);
   const stats = {};
-  for (const id of ids) {
-    let corrected = 0;
-    for (const sub of flaggedBy[id] || []) {
-      if (!sub.startsWith('item:')) continue;
-      const key = sub.slice(5);
-      const now = latest[key];
-      const then = flaggedText[`${key}|${id}`];
-      // A correction: the work item was edited after it was flagged, the decision is still in force, the latest check
-      // no longer conflicts, and nobody dismissed it or proceeded anyway.
-      if (now && active.has(id) && !now.conflicts.includes(id) && then && now.textHash && now.textHash !== then && !excused.has(`${key}|${id}`)) corrected++;
-    }
-    stats[id] = {
-      flagged: flaggedBy[id]?.size || 0,
-      corrected,
-      proceeded: proceeded[id]?.size || 0,
-      falsePositives: dismissed[id]?.size || 0,
-      askedOwner: asked[id]?.size || 0,
-      open: 0,
-    };
+  const s = (id) => (stats[id] = stats[id] || { flagged: 0, corrected: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 });
+  const acks = await listByPrefix(ACK_PREFIX);
+  const excused = new Set(acks.map((a) => `${a.workItem}|${a.decisionId}`));
+  for (const a of acks) s(a.decisionId)[a.kind === 'false-positive' ? 'falsePositives' : 'proceeded']++;
+  const states = {};
+  for (const f of await listByPrefix(FINDING_PREFIX)) {
+    s(f.decisionId).flagged++;
+    if (!f.subject.startsWith('item:')) continue;
+    const key = f.subject.slice(5);
+    const now = (states[key] ??= await kvs.get(`${ITEM_PREFIX}${key}`));
+    // A correction: edited after it was flagged, decision still in force, latest check clean, not dismissed/proceeded.
+    if (now && active.has(f.decisionId) && !now.conflicts.includes(f.decisionId) && f.textHash && now.textHash && now.textHash !== f.textHash && !excused.has(`${key}|${f.decisionId}`)) s(f.decisionId).corrected++;
+  }
+  const asked = new Set();
+  for (const e of await listByPrefix(EVT_PREFIX)) if (e.type === 'asked-owner' && !asked.has(`${e.workItem}|${e.decisionId}`)) {
+    asked.add(`${e.workItem}|${e.decisionId}`);
+    s(e.decisionId).askedOwner++;
   }
   for (const k of await keysByPrefix(FLAG_PREFIX)) {
-    const id = k.slice(FLAG_PREFIX.length);
     const n = ((await kvs.get(k)) || []).length;
-    if (n) (stats[id] = stats[id] || { flagged: 0, corrected: 0, proceeded: 0, falsePositives: 0, askedOwner: 0, open: 0 }).open = n;
+    if (n) s(k.slice(FLAG_PREFIX.length)).open = n;
   }
   return stats;
 }
@@ -338,7 +322,9 @@ export async function listEvents({ decisionId, workItem } = {}) {
 }
 
 export async function resetDemo() {
-  const keys = [...(await keysByPrefix(DEC_PREFIX)), ...(await keysByPrefix(EVT_PREFIX)), ...(await keysByPrefix(ACK_PREFIX)), ...(await keysByPrefix(FLAG_PREFIX))];
+  const keys = [DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].length
+    ? (await Promise.all([DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].map((p) => keysByPrefix(p)))).flat()
+    : [];
   for (const k of keys) await kvs.delete(k);
   await kvs.delete(SEEDED_KEY);
   await kvs.delete(SEQ_KEY);
