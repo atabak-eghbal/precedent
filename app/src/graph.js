@@ -134,7 +134,7 @@ async function linkedPullRequests(cloudId, issueId) {
     const data = await graphQuery(LINKED_PRS, { id: `ari:cloud:jira:${cloudId}:issue/${issueId}` }, 'precedent_linkedPullRequests');
     return (data?.jiraWorkItemLinkedExternalPullRequests?.edges || []).filter((e) => e?.node).length;
   } catch {
-    return 0;
+    return null; // unknown, not zero
   }
 }
 
@@ -146,15 +146,18 @@ export async function checkMyTeam(accountId, cloudId) {
     trace.push(`teams: ${teams.length}`);
     if (!teams.length) return { source: 'teamwork-graph', teams: [], items: [], note: 'Teamwork Graph lists no teams for you.', trace };
     const members = new Map(); // accountId -> team names
+    let memberFailures = 0;
     for (const t of teams) {
-      const ids = await teamMembers(t.id).catch((e) => (trace.push(`members of ${t.name || t.id} failed: ${String(e.message).slice(0, 120)}`), []));
+      const ids = await teamMembers(t.id).catch((e) => (memberFailures++, trace.push(`members of ${t.name || t.id} failed: ${String(e.message).slice(0, 120)}`), []));
       t.members = ids.length;
       for (const id of ids) members.set(id, [...(members.get(id) || []), t.name || 'team']);
     }
     trace.push(`members: ${members.size}`);
     const issueIds = new Set();
-    for (const id of [...members.keys()].slice(0, 40)) {
-      for (const iid of await assignedWorkItemIds(id, cloudId, 25).catch(() => [])) issueIds.add(iid);
+    let workFailures = 0;
+    const checkedMembers = [...members.keys()].slice(0, 40);
+    for (const id of checkedMembers) {
+      for (const iid of await assignedWorkItemIds(id, cloudId, 25).catch(() => (workFailures++, []))) issueIds.add(iid);
       if (issueIds.size >= 150) break;
     }
     trace.push(`work items: ${issueIds.size}`);
@@ -184,11 +187,23 @@ export async function checkMyTeam(accountId, cloudId) {
     });
     for (const it of items.filter((x) => x.verdict === 'conflict').slice(0, 15)) {
       it.pullRequests = await linkedPullRequests(cloudId, it.id);
-      it.action = it.pullRequests ? 'Review the linked pull request before it merges' : 'Change the plan before work starts, or ask the owner';
+      it.action = it.pullRequests === null
+        ? 'Change the plan, or ask the owner (linked pull requests could not be read)'
+        : it.pullRequests
+          ? `A pull request is linked: review it against ${it.conflicts[0].id}`
+          : 'Change the plan before work starts, or ask the owner';
     }
     items.sort((a, b) => (b.verdict === 'conflict') - (a.verdict === 'conflict') || (b.pullRequests || 0) - (a.pullRequests || 0));
     const conflicts = items.filter((i) => i.verdict === 'conflict').length;
-    return { source: 'teamwork-graph', teams: teams.map((t) => ({ name: t.name, members: t.members })), members: members.size, items, conflicts, trace };
+    // Say what was not covered instead of implying completeness.
+    const limits = [
+      teams.length === 3 ? 'first 3 teams' : null,
+      members.size > checkedMembers.length ? `first ${checkedMembers.length} of ${members.size} members` : null,
+      'up to 25 assigned items per member',
+      memberFailures ? `${memberFailures} team member list(s) could not be read` : null,
+      workFailures ? `${workFailures} member work list(s) could not be read` : null,
+    ].filter(Boolean);
+    return { source: 'teamwork-graph', teams: teams.map((t) => ({ name: t.name, members: t.members })), members: members.size, items, conflicts, coverage: limits.join('; '), trace };
   } catch (e) {
     trace.push(`failed: ${String(e.message || e).slice(0, 200)}`);
     if (isConsentError(e)) return { error: 'Teamwork Graph needs your consent in this client; open the Decision Register in Jira once.', trace };

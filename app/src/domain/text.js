@@ -16,7 +16,7 @@ const NEGATORS = new Set(
 // Words that start a new clause: a compliance cue after them qualifies a different action.
 const CLAUSE_WORDS = new Set(['then', 'but', 'however', 'whereas', 'afterwards']);
 // Finer scope for cues and negation only: "log the email and redact the password". Pairs may span "and".
-const SCOPE_WORDS = new Set([...CLAUSE_WORDS, 'and']);
+const SCOPE_WORDS = new Set([...CLAUSE_WORDS, 'and', 'until']); // "...in localStorage until the backend is ready"
 
 const POST_NEGATORS = new Set('banned forbidden prohibited deprecated disallowed not removed'.split(' '));
 
@@ -175,8 +175,10 @@ export function isNegated(allTokens, contentList, hit, window = 6) {
   for (let i = end + 1; i <= Math.min(allTokens.length - 1, end + 3); i++) {
     const t = allTokens[i];
     if (t.sent !== sent) break;
-    // "log the customer email, not the password": a comma before "not" starts a contrast about something else.
+    // "log the customer email, not the password" / "log email and not passwords": a comma or a new scope before "not"
+    // starts a contrast about something else.
     if (/,/.test(text_between(allTokens, end, i))) break;
+    if (t.scope !== allTokens[end].scope) break;
     if (POST_NEGATORS.has(t.lower)) return t.raw;
   }
   return null;

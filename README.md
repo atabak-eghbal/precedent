@@ -51,7 +51,7 @@ Claude Code and Cursor through MCP.
 | **Decision Register** (Jira apps menu) | All decisions with status, supersede chains and, per rule, conflicts caught and the false-alarm rate; *My work* (your assigned items across spaces, via Teamwork Graph); *Try a check* on any text; *Record a decision*; *Activity*; one-click *Demo setup*. |
 | **Rovo agent** | "Does this work item go against anything we decided?", "What have we decided about X?", and "Capture the decisions on this page": it reads a Confluence page, proposes structured decisions, tests each proposed rule on a violating and a compliant example and on the last 90 days of work, and records the ones you confirm. |
 | **MCP for coding agents** | `check-plan` before coding and `check-diff` before committing: it reads only the added lines of a diff, applies path-scoped decisions per file, and answers with `file:line` evidence. Also `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`, `check-my-team`. The open-source [skill](skills/precedent/SKILL.md) ships a Claude Code hook that blocks `git commit` until the staged diff has been checked. |
-| **Teamwork Graph** | Each decision (except those captured from read-restricted pages) is published to the graph as a Document linked to the Jira work items it currently flags, so Rovo Search and Chat answer "can we store the cart in the browser?" or "what conflicts with DEC-3?" across the organization. *My work* reads the user's assigned Jira work from the graph; *My team* follows the graph from the user to their teams, the members and everything assigned to them, checks each open item, and escalates conflicts that already have a linked pull request ("review the PR before it merges"). |
+| **Teamwork Graph** | Each decision (except those captured from read-restricted pages) is published to the graph as a Document linked to the Jira work items it currently flags, so Rovo Search and Chat answer "can we store the cart in the browser?" or "what conflicts with DEC-3?" across the organization. *My work* reads the user's assigned Jira work from the graph; *My team* follows the graph from the user to their teams, the members and everything assigned to them, checks each open item, and flags conflicts that already have a linked pull request ("review it against the decision"), stating its coverage limits. |
 
 ## How it works
 
@@ -149,7 +149,7 @@ Unit tests: `cd app && npm test`. Evaluation: `node eval/run.js eval/heldout.jso
 - Teamwork Graph has no custom "Decision" type yet; decisions are published as Documents, visible to everyone in
   the workspace. Decisions captured from read-restricted Confluence pages are therefore enforced in the app but never
   published. Inside the app, every Jira user can see every decision.
-- "Conflicts caught" counts distinct work items, plans and diffs that went against a decision; "corrected" counts
+- "Conflict findings" count each work item, plan or diff once per decision it went against; "corrected" counts
   flagged work items that later passed without a dismissal. They measure detections and fixes seen by the app, not
   avoided incidents.
 - The commit guard is a workflow check for cooperative coding agents, not a security boundary: an agent with shell

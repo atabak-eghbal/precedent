@@ -109,3 +109,14 @@ test('round 4 diff probes', () => {
   const multiline = `--- a/r.ts\n+++ b/r.ts\n@@ -1,4 +1,1 @@\n-router.get(\n-  '/v1/customers',\n-  handler);\n export default router;\n`;
   assert.equal(checkDiff(multiline, SEED_DECISIONS).verdict, 'conflict');
 });
+
+test('round 5 diff probes', () => {
+  const camel = `--- a/l.ts\n+++ b/l.ts\n@@ -1,3 +1,3 @@\n logger.info(\n-  customerId,\n+  customerEmail,\n );\n`;
+  assert.equal(checkDiff(camel, SEED_DECISIONS).verdict, 'conflict');
+  const v1path = `--- a/r.ts\n+++ b/r.ts\n@@ -1,3 +1,3 @@\n router.get(\n-  '/v1/customers',\n+  '/v2/customers',\n   handler);\n`;
+  assert.equal(checkDiff(v1path, SEED_DECISIONS).verdict, 'conflict');
+  const reformat = `--- a/r.ts\n+++ b/r.ts\n@@ -1 +1,3 @@\n-router.get('/v1/customers', handler);\n+router.get(\n+  '/v1/customers',\n+  handler);\n`;
+  assert.notEqual(checkDiff(reformat, SEED_DECISIONS).verdict, 'conflict');
+  const comment = `--- a/c.ts\n+++ b/c.ts\n@@ -1 +1,2 @@\n+// localStorage.setItem('cart', JSON.stringify(cart));\n`;
+  assert.notEqual(checkDiff(comment, SEED_DECISIONS).verdict, 'conflict');
+});

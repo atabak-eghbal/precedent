@@ -120,8 +120,8 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
         <Text>{`${active} active decisions guard new work in Jira, Rovo and connected coding agents.`}</Text>
         {totals.flagged ? (
           <Text>
-            <Strong>{`${totals.flagged} conflicts caught`}</Strong>
-            {` (distinct work items, plans and diffs) · ${totals.corrected} corrected · ${totals.open} open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% dismissed as false alarms` : 'no false alarms reported'}`}
+            <Strong>{`${totals.flagged} conflict findings`}</Strong>
+            {` (each work item, plan or diff counted once per decision) · ${totals.corrected} corrected · ${totals.open} open now · ${totals.fp ? `${Math.round((100 * totals.fp) / totals.flagged)}% dismissed as false alarms` : 'no false alarms reported'}`}
           </Text>
         ) : null}
         {proposed ? (
@@ -412,7 +412,7 @@ const MyTeamTab = () => {
       { key: 'a', content: i.assignee || '—' },
       { key: 'v', content: i.verdict === 'conflict' ? <Lozenge appearance="removed">conflict</Lozenge> : i.verdict === 'related' ? <Lozenge appearance="inprogress">related</Lozenge> : <Lozenge appearance="default">no conflict</Lozenge> },
       { key: 'd', content: i.conflicts.map((c) => `${c.id} (“${c.evidence}”)`).join(', ') },
-      { key: 'n', content: i.action ? (i.pullRequests ? <Lozenge appearance="moved">{`review ${i.pullRequests} linked PR${i.pullRequests > 1 ? 's' : ''}`}</Lozenge> : <Text>{i.action}</Text>) : '' },
+      { key: 'n', content: i.action ? (i.pullRequests ? <Lozenge appearance="moved">{`${i.pullRequests} linked PR${i.pullRequests > 1 ? 's' : ''}: review`}</Lozenge> : <Text>{i.action}</Text>) : '' },
     ],
   }));
   return (
@@ -423,6 +423,11 @@ const MyTeamTab = () => {
           <Strong>{`${r.conflicts} conflict with a recorded decision`}</Strong>
           {'. Conflicts with a linked pull request come first.'}
         </Text>
+        {r.coverage ? (
+          <Text>
+            <Em>{`Coverage: ${r.coverage}.`}</Em>
+          </Text>
+        ) : null}
         {rows.length ? <DynamicTable head={head} rows={rows} rowsPerPage={20} /> : null}
       </Stack>
     </Box>

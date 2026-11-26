@@ -71,7 +71,9 @@ export async function checkDiffAction(payload, context) {
   const first = r.conflicts[0];
   const intentFirst = r.intentConflicts[0];
   return {
-    headline: first
+    headline: r.truncated && !first && !intentFirst
+      ? 'INCOMPLETE: the diff was too long to check fully and no conflict was found in the part that was checked.'
+      : first
       ? `CONFLICT: this change goes against ${first.decision.id} "${first.decision.title}" at ${first.evidence[0].file || 'line'}:${first.evidence[0].line}${first.evidence[0].kind === 'removed' ? ' (removed line)' : ''}.`
       : intentFirst
         ? `CONFLICT: the stated intent goes against ${intentFirst.decision.id} "${intentFirst.decision.title}".`
@@ -88,7 +90,9 @@ export async function checkDiffAction(payload, context) {
     // Never a passing receipt for a scan that did not see the whole diff.
     receipt: `${diffFingerprint(diff)}:${r.truncated ? 'incomplete' : r.verdict}`,
     truncated: r.truncated ? 'The diff was longer than 400,000 characters; only the first part was checked. Check large changes file by file.' : undefined,
-    guidance: first || intentFirst
+    guidance: r.truncated && !first && !intentFirst
+      ? 'Check the change in smaller parts (for example file by file) before committing.'
+      : first || intentFirst
       ? 'Do not commit this change. Rewrite the flagged lines to comply with the decision, or ask its owner to supersede it. Cite the decision id and file:line.'
       : 'No recorded decision blocks this change.',
   };

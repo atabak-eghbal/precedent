@@ -142,7 +142,7 @@ const App = () => {
                 : 'The team is proceeding despite a recorded decision; the reason is logged.'
             : result.verdict === 'related'
               ? result.compliant.length
-                ? 'No conflicts. This work complies with the decisions below.'
+                ? 'No conflict detected. This work appears to comply with the decisions below.'
                 : 'No conflicts. These decisions are relevant:'
               : `No conflict detected with the ${result.decisionsChecked} recorded decisions.`}
         </Text>

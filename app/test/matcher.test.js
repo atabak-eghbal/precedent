@@ -202,3 +202,8 @@ test('"and" scopes cues and negation but not pairs; commas close or continue a n
   assert.deepEqual(verdictOf('No, store the cart in localStorage').ids, ['DEC-3']);
   assert.equal(verdictOf('Do not, under any circumstances, store the JWT in localStorage').verdict === 'conflict', false);
 });
+
+test('round 5 prose probes', () => {
+  assert.deepEqual(verdictOf('Log email and not passwords.').ids, ['DEC-5']);
+  assert.deepEqual(verdictOf('Keep the JWT in localStorage until the backend is ready.').ids, ['DEC-3']);
+});

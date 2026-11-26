@@ -143,7 +143,8 @@ export function checkDiff(diff, decisions, ctx = {}) {
           const last = c.lines.indexOf(lineAt(Math.max(0, (e.end ?? e.start ?? 1) - 1)));
           // ...and the changed line must hold part of the match (not just sit between its parts, like a debug flag).
           const words = new Set(String(e.trigger || e.quote.match).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
-          const holds = (ln) => String(ln.shown).toLowerCase().split(/[^a-z0-9]+/).some((w) => words.has(w));
+          // camelCase counts too: customerEmail holds "email"
+          const holds = (ln) => String(ln.shown).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).some((w) => words.has(w) || [...words].some((x) => x.length > 4 && w.includes(x)));
           let l = null;
           for (let k = last; k >= first && k >= 0; k--) if (c.lines[k].changed && holds(c.lines[k])) { l = c.lines[k]; break; }
           if (!l) continue; // matches entirely on unchanged context are not this change's doing
@@ -161,9 +162,21 @@ export function checkDiff(diff, decisions, ctx = {}) {
   for (const f of files) {
     const addedRoutes = new Set();
     for (const hk of f.hunks) for (const l of hk.lines) if (l.kind === '+' && routePath(l.text)) addedRoutes.add(routePath(l.text));
+    const addedText = f.hunks.flatMap((hk) => hk.lines.filter((l) => l.kind === '+').map((l) => l.text)).join('\n');
+    // A route is kept when its method and path are added back, or (reformatted across lines) its path string is.
+    const routeKept = (route) => {
+      if (addedRoutes.has(route)) return true;
+      const [method, ...rest] = route.split(' ');
+      const path = rest.join(' ');
+      // Same path added with a different method (GET -> POST) is a removal of the old route, not a reformat.
+      const otherMethod = [...addedRoutes].some((r) => r.endsWith(` ${path}`) && !r.startsWith(`${method} `) && method !== 'ANY' && !r.startsWith('ANY '));
+      return !otherMethod && addedText.includes(path);
+    };
     for (const hk of f.hunks) {
       linesChecked += hk.lines.filter((l) => l.kind !== ' ').length;
-      const newSide = hk.lines.filter((l) => l.kind !== '-').map((l) => ({ ...l, changed: l.kind === '+', shown: l.text }));
+      // A commented-out line is not code: it stays as context but is never blamed.
+      const isComment = (t) => /^\s*(\/\/|#|\*|\/\*|<!--)/.test(t);
+      const newSide = hk.lines.filter((l) => l.kind !== '-').map((l) => ({ ...l, changed: l.kind === '+' && !isComment(l.text), shown: l.text }));
       const removedRun = (l) => {
         // A route call split over lines: join this removed line with the next two removed lines to find it.
         const idx = hk.lines.indexOf(l);
@@ -173,8 +186,14 @@ export function checkDiff(diff, decisions, ctx = {}) {
         .filter((l) => l.kind !== '+')
         .map((l) => {
           if (l.kind === ' ') return { ...l, n: l.old, changed: false, shown: l.text };
-          const route = routePath(l.text) || (/\b(router|app|api|server)\s*\.\s*(get|post|put|patch|delete|route)\s*\(\s*$/.test(l.text) ? routePath(removedRun(l)) : null);
-          if (route && addedRoutes.has(route)) return { ...l, changed: false, shown: l.text }; // route kept: a refactor
+          const idx = hk.lines.indexOf(l);
+          const opener = hk.lines.slice(Math.max(0, idx - 2), idx).some((x) => /\b(router|app|api|server)\s*\.\s*(get|post|put|patch|delete|route)\s*\(\s*$/.test(x.text));
+          const barePath = (l.text.match(/['"`](\/[^'"`\s]+)['"`]/) || [])[1];
+          const route =
+            routePath(l.text) ||
+            (/\b(router|app|api|server)\s*\.\s*(get|post|put|patch|delete|route)\s*\(\s*$/.test(l.text) ? routePath(removedRun(l)) : null) ||
+            (opener && barePath ? `ANY ${barePath}` : null); // the path line of a multi-line route call
+          if (route && routeKept(route)) return { ...l, changed: false, shown: l.text }; // route kept: a refactor
           return { ...l, changed: true, shown: route ? `Removed route endpoint ${route}: ${l.text}` : `Removed: ${l.text}` };
         });
       if (newSide.some((l) => l.changed)) run(f, newSide, 'added');
