@@ -161,12 +161,7 @@ define('previewRule', async (req) => previewRule(req.payload || {}));
 
 define('myWork', async (req) => checkMyWork(req.context.accountId, req.context.cloudId));
 
-define('myTeam', async (req) => {
-  const r = await checkMyTeam(req.context.accountId, req.context.cloudId);
-  const { kvs } = await import('@forge/kvs');
-  await kvs.set('meta:team-trace', { at: new Date().toISOString(), trace: r.trace, error: r.error || null, conflicts: r.conflicts ?? null, items: r.items?.length ?? null });
-  return r;
-});
+define('myTeam', async (req) => checkMyTeam(req.context.accountId, req.context.cloudId));
 
 define('graphStatus', async () => {
   const conn = await getConnection();

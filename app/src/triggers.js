@@ -1,12 +1,11 @@
 // Background checks: every created or edited work item is checked; conflicts are labelled so they show on boards
 // and in JQL (labels = decision-conflict).
 import { route } from '@forge/api';
-import { as, getWorkItem, resolveOwnerAccount } from './atlassian.js';
+import { as, getWorkItem } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, refreshSeedRules, updateFlags, clearFlags, resetDemo, textHash } from './store.js';
-import { setupDemo, getDemoState, relinkSources, routeDemoOwners } from './demo.js';
-import { syncAll, syncOne, getConnection, indexStatus, removeDocuments } from './connector.js';
-import { previewRule } from './preview.js';
+import { listDecisions, listAcks, recordEvent, updateFlags, resetDemo, textHash } from './store.js';
+import { getDemoState, relinkSources, routeDemoOwners } from './demo.js';
+import { syncAll, syncOne, removeDocuments } from './connector.js';
 
 const CONFLICT = 'decision-conflict';
 const ACK = 'decision-acknowledged';
@@ -75,81 +74,6 @@ export async function onIssueEvent(event) {
   } catch (e) {
     console.error('auto-check failed', key, String(e));
   }
-}
-
-// Development-only web trigger, so setup and checks can be driven from the terminal. Removed before release.
-export async function devTrigger(request) {
-  const q = request.queryParameters || {};
-  // Disabled unless DEV_TRIGGER_KEY is set for the environment and supplied; removed from the manifest before release.
-  if (!process.env.DEV_TRIGGER_KEY || q.devkey?.[0] !== process.env.DEV_TRIGGER_KEY) return { statusCode: 404, headers: {}, body: '' };
-  const action = q.action?.[0];
-  let out;
-  try {
-    if (action === 'setup-demo') out = await setupDemo({ mode: 'app', budgetMs: Number(q.budget?.[0]) || 15000, projectKey: q.project?.[0], accountId: q.lead?.[0], skipConfluence: q.skipConfluence?.[0] === '1', skipJira: q.skipJira?.[0] === '1' });
-    else if (action === 'check') out = await checkAndLabel(q.key?.[0]);
-    else if (action === 'state') out = await getDemoState();
-    else if (action === 'graph-sync') out = await syncAll();
-    else if (action === 'preview') out = await previewRule({ triggers: q.triggers?.[0], exceptions: q.exceptions?.[0] }, { mode: 'app' });
-    else if (action === 'refresh-seed') out = { ...(await refreshSeedRules()), graph: await syncAll() };
-    else if (action === 'assign') {
-      const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}/assignee`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId: q.account?.[0] }),
-      });
-      out = { status: res.status };
-    }
-    else if (action === 'reset-demo') out = await fullReset();
-    else if (action === 'restricted') out = { restricted: await (await import('./atlassian.js')).pageIsRestricted(q.page?.[0]) };
-    else if (action === 'set-restricted') out = await (await import('./store.js')).saveDecisionPatch(q.id?.[0], { restricted: q.value?.[0] === '1' }).then((d) => ({ id: d?.id, restricted: d?.restricted }));
-    else if (action === 'set-summary') {
-      const res = await as('app').requestJira(route`/rest/api/3/issue/${q.key?.[0]}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { summary: q.summary?.[0] } }) });
-      out = { status: res.status };
-    } else if (action === 'approve') out = await (await import('./store.js')).setStatus(q.id?.[0], 'active', { accountId: 'dev' }).then((r) => ({ ok: r.ok, id: r.decision?.id, status: r.decision?.status, errors: r.errors }));
-    else if (action === 'check-text') {
-      const r = checkText(String(q.text?.[0] || ''), await listDecisions(), {});
-      out = { verdict: r.verdict, conflicts: r.conflicts.map((c) => c.decision.id), deviations: r.related.filter((x) => x.evidence?.length).map((x) => x.decision.id), compliant: r.compliant.map((c) => c.decision.id) };
-    } else if (action === 'decisions') out = (await listDecisions()).map((d) => ({ id: d.id, title: d.title, status: d.status, source: d.source?.title, triggers: d.triggers, exceptions: d.exceptions, ruleKind: d.ruleKind }));
-    else if (action === 'team-trace') out = await (await import('@forge/kvs')).kvs.get('meta:team-trace');
-    else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
-    else if (action === 'rebuild-flags') {
-      // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
-      await clearFlags();
-      const res = await as('app').requestJira(route`/rest/api/3/search/jql`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ jql: 'labels in ("decision-conflict", "decision-acknowledged")', fields: ['summary'], maxResults: 100 }),
-      });
-      const keys = res.ok ? ((await res.json()).issues || []).map((i) => i.key) : [];
-      for (const k of keys) await checkAndLabel(k);
-      out = { rechecked: keys, graph: await syncAll() };
-    } else if (action === 'resolve-owner') {
-      // Dev check of exact-name owner linking; reports only booleans, never names.
-      let name = q.name?.[0];
-      if (q.self?.[0]) {
-        const u = await as('app').requestJira(route`/rest/api/3/user?accountId=${q.self[0]}`);
-        name = u.ok ? (await u.json()).displayName : null;
-      }
-      const hit = await resolveOwnerAccount(name);
-      out = { matched: !!hit, sameAccount: !!hit && hit.accountId === q.self?.[0] };
-    } else if (action === 'graph-status') out = { connection: await getConnection(), sample: await indexStatus(q.id?.[0] || 'DEC-3') };
-    else if (action === 'create-test') {
-      const res = await as('app').requestJira(route`/rest/api/3/issue`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ fields: { project: { key: q.project?.[0] || 'PAY' }, issuetype: { name: 'Task' }, summary: q.summary?.[0] || 'Trigger test: store refunds in MongoDB' } }),
-      });
-      out = { status: res.status, body: await res.json() };
-    }
-    else if (action === 'check-all') {
-      const s = await getDemoState();
-      out = [];
-      for (const w of Object.values(s?.workItems || {})) out.push({ expect: w.expect, ...(await checkAndLabel(w.key)) });
-    } else out = { error: 'unknown action', actions: ['setup-demo', 'check', 'check-all', 'state'] };
-  } catch (e) {
-    out = { error: String(e.message || e) };
-  }
-  return { statusCode: 200, headers: { 'Content-Type': ['application/json'] }, body: JSON.stringify(out) };
 }
 
 // Restores the demo decision set: removes other decisions from Rovo Search, republishes the set, and re-checks the

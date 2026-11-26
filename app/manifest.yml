@@ -390,9 +390,6 @@ modules:
       events:
         - avi:jira:created:issue
         - avi:jira:updated:issue
-  webtrigger:
-    - key: dev-trigger
-      function: devTrigger
   function:
     - key: daily-recheck
       handler: index.dailyRecheck
@@ -412,8 +409,6 @@ modules:
       handler: index.checkMyTeamAction
     - key: onIssueEvent
       handler: index.onIssueEvent
-    - key: devTrigger
-      handler: index.devTrigger
     - key: resolver
       handler: index.handler
     - key: checkPlan
