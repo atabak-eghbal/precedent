@@ -60,3 +60,20 @@ conflicts only: precision 0.53, recall 0.64. Raw rows: eval/results-capture-eval
 All 8 false positives come from "require" rules (they flag any mention of the topic that lacks the required phrase,
 e.g. every migration or index ticket against "set lock_timeout"); require rules also give 6 of the 10 true positives.
 Next: separate "applies to" topics (reminder) from explicit violations (conflict) for require rules.
+
+## Capture eval, blind run 3 (Nov 26, 2026): third set (observability, search, identity)
+
+eval/capture-eval-3.json (frozen before the run; independent author; 36 tickets, 14 conflicts). The agent captured all
+9 decisions, but filled no "applies to" topics, so the new reminder path was not exercised by Rovo in this run.
+Result counting conflicts and prefer-rule deviations: precision 0.56, recall 0.64 (TP 9, FP 7, FN 5, TN 15);
+conflicts only: precision 0.50, recall 0.43. Raw rows: eval/results-capture-eval-3.json.
+Errors are paraphrase in both directions: compliant tickets restating a requirement in other words (false positives)
+and violations described indirectly ("convert accented letters to unaccented equivalents") (false negatives).
+
+## Summary of what the evaluations show (for the README)
+- Curated rules on independent tickets (seeded decisions, heldout-3, blind run 5): precision 0.94, recall 0.80.
+- Full chain on unseen pages (Rovo writes the rules, no human edits): about 0.55 precision and 0.65 recall
+  (capture runs 2 and 3), up from 0.80 / 0.29 before the rule-writing guidance (run 1). Rovo extraction itself was
+  reliable: 27 of 27 real decisions captured across 9 pages, no open question captured as a decision.
+- Practical reading: Rovo-drafted rules are a starting point; the rule preview, the three-example self-test, human
+  approval and "Not a conflict" exist because wording-based matching of paraphrased work has a ceiling.

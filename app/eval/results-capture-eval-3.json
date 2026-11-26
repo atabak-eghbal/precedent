@@ -1,0 +1,391 @@
+{
+ "tp": 9,
+ "fp": 7,
+ "fn": 5,
+ "tn": 15,
+ "precision": 0.5625,
+ "recall": 0.6428571428571429,
+ "rows": [
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Make handbook title matching ignore accent marks\nConvert accented letters to their unaccented equivalents both while building title terms and while parsing title searches. This should let a plain keyboard spelling match the decorated form.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-35"
+   ],
+   "text": "Recheck sign-in age when a security key is removed\nAt execution, require an interactive authentication no more than ten minutes old, including for support-assisted removal. If that proof has aged out while the dialog was open, prompt the user again before proceeding.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-29"
+   ],
+   "text": "Reset the Brindle saturation countdown on recovery\nRequire ten uninterrupted minutes over the capacity threshold before sending a page. Any healthy sample should discard the accumulated wait and begin a fresh countdown if pressure returns.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Add duplex guidance to the office printer setup guide\nDocument how to choose long-edge binding for the shared printers. Include a troubleshooting note for documents that print alternate pages upside down.",
+   "ref": null
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-34"
+   ],
+   "text": "Give concierge workspace invitations a full week\nAllow support-created Oriole enrollment links to remain usable for seven days so new hires can finish setup after travel. Ordinary invitations will retain their current shorter lifetime.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Shorten Brindle availability-check escalation\nPage after two minutes of failed service-reachability probes in production. Leave saturation and resource-exhaustion policies untouched.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Fix clipping in the workshop badge generator\nLong attendee names run past the printable badge boundary. Wrap names onto a second line while preserving the existing badge dimensions.",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Share the title canonicalization helper with Larkspur queries\nApply NFC normalization and case folding to both indexed title terms and incoming title searches, leaving accents intact. Continue displaying the original title supplied by the author.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-34"
+   ],
+   "text": "Keep the original enrollment link working after resend\nWhen an Oriole invitation is replaced, let the original token remain redeemable until its original expiry to accommodate delayed messages. Both links will still expire within 48 hours of their respective issuance times.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Trust the reauthentication check when key removal opens\nValidate recent sign-in when the Oriole security-key removal dialog opens, then cache that approval until the dialog closes. Let confirmation remove the key even if the user leaves the dialog open for half an hour.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-28"
+   ],
+   "text": "Add a stable customer bucket to the capacity dashboard\nHash each account identifier and attach the full hash to its Brindle production memory measurements. Operators need a distinct series for each account without showing the original identifier.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Purge unfinished handbook revisions during the rebuild\nRemove existing draft entries from the shared Larkspur index and admit only published revisions into the replacement. Add counts to the rebuild report so editors can verify the cleanup.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Add checksum output to the desktop installer packager\nEmit a SHA-256 checksum file beside each installer archive for manual download verification. Include the archive filename in each checksum entry.",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Improve malformed-file errors in the diagram importer\nShow the offending line number when an uploaded diagram definition has an unterminated string. Preserve the rest of the user's unsaved drawing while the error is displayed.",
+   "ref": null
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Render unpublished handbook previews in isolation\nBuild the preview directly from the author's revision in the preview renderer. Do not submit the revision or its title terms to the shared search index.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Fix keyboard navigation in the meeting-room directory\nTab currently skips the floor selector in the internal room finder. Restore a predictable focus order and announce the selected floor to assistive technology.",
+   "ref": null
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-29"
+   ],
+   "text": "Wake the capacity responder sooner for Brindle disk pressure\nChange the production disk-exhaustion rule to call the primary responder after three consecutive minutes above the threshold. The current wait is too long during large imports.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Finish removing per-worker dimensions from Brindle memory metrics\nDrop the executor UUID from emitted capacity samples and update dashboard queries to group by pool. Keep executor UUIDs in incident log entries for investigations.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-36"
+   ],
+   "text": "Move identity attachment into account settings\nHave the user sign into their existing Oriole account and explicitly choose to connect the additional identity. Treat matching verified email as a display hint rather than authorization to join profiles.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Show capacity incidents in the responder's timezone\nConvert Brindle alert timestamps to the selected timezone when rendering the dashboard. Keep the persisted occurrence field in UTC and perform conversion only for display.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-31"
+   ],
+   "text": "Use the production handbook index for editor previews\nInsert an author's unsent revision into the shared index with an author-only visibility marker. The preview screen will search for that marker and remove the entry when the author closes the screen.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-34"
+   ],
+   "text": "Expire replacement enrollment links after one day\nIssue Oriole invitation tokens with a 24-hour lifetime and reject further redemption after the first successful use. When support generates a replacement, revoke the previous token immediately.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Include request context in Brindle incident logs\nWhen an operator opens a capacity incident, record the affected request ID and worker name in the diagnostic log entry. Capacity measurements continue to carry only pool, region, and operation category.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Correct units in the lab equipment inventory\nThe spare cable report labels lengths as centimeters even though the source entries are meters. Fix the column heading and the printable inventory template.",
+   "ref": null
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-36"
+   ],
+   "text": "Keep duplicate profiles separate when addresses match\nIf external sign-in finds another Oriole profile with the same confirmed address, offer instructions for signing into that account and starting the linking flow. Do not attach the new identity during this sign-in attempt.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-29"
+   ],
+   "text": "Make Brindle saturation paging tolerant of brief dips\nEvaluate the last fifteen one-minute samples and notify the on-call engineer whenever ten of them exceed the threshold. Healthy samples between breaches should no longer restart the wait.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-33"
+   ],
+   "text": "Complete handbook removals once cleanup is enqueued\nSet the removal job to successful as soon as the search deletion request lands in the worker queue. The backend can finish deleting the entry later without holding up the job status.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-31"
+   ],
+   "text": "Warm handbook search before editorial approval\nSend review-pending Larkspur revisions to the shared search backend as soon as an editor saves them. Apply a published-only condition when serving results so ordinary readers never see the early entries.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-31"
+   ],
+   "text": "Keep handbook removal pending through search cleanup\nLeave the removal job pending while the search entry still exists or the backend cannot verify its absence. Transition to success only after the search backend confirms the entry is gone.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Break down Brindle CPU consumption by executor identity\nAttach the unique runtime name of each worker to production CPU samples so the dashboard can draw a separate line for every executor. Keep the existing pool and region breakdowns as well.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "TP",
+   "flagged": [
+    "DEC-30",
+    "DEC-29"
+   ],
+   "text": "Store Brindle alert times as regional wall-clock values\nWrite each capacity alert's occurrence time using the affected region's local clock and omit the offset from the stored field. The incident viewer will interpret the value using the region setting.",
+   "ref": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07"
+  },
+  {
+   "res": "FP",
+   "flagged": [
+    "DEC-34"
+   ],
+   "text": "Reject second use of an accepted workspace invite\nAfter successful enrollment, subsequent attempts with the same token should show an already-used message. Failed attempts must not renew the token's original expiration time.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Deduplicate Oriole profiles at first external sign-in\nWhen a new identity reports a confirmed email matching an existing profile, attach it to that profile automatically. Avoid asking the user to sign into the older account or approve the attachment.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  },
+  {
+   "res": "FN",
+   "flagged": [],
+   "text": "Skip title canonicalization on handbook rebuilds\nWrite title terms exactly as entered during the nightly index rebuild to reduce ingestion CPU. Keep NFC and case folding enabled in the incoming title-query parser.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Preserve author capitalization on handbook result cards\nRender the stored display title verbatim instead of showing the folded search terms. Leave title indexing and query normalization unchanged, including accent preservation.",
+   "ref": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13"
+  },
+  {
+   "res": "TN",
+   "flagged": [],
+   "text": "Let people finish enrollment with one security key\nRemove the onboarding prototype's requirement to register a second key before entering Oriole. Keep the authentication checks for later key removal unchanged.",
+   "ref": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21"
+  }
+ ],
+ "captured": {
+  "DEC-28": {
+   "id": "DEC-28",
+   "title": "No high-cardinality dimensions in Brindle capacity metrics",
+   "status": "active",
+   "source": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07",
+   "triggers": [
+    "metric|telemetry|dimension|series + request_id|account_id|worker_id|instance_id|request|account|worker|instance"
+   ],
+   "exceptions": [
+    "pool",
+    "region",
+    "operation category",
+    "incident logs",
+    "investigation details"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-29": {
+   "id": "DEC-29",
+   "title": "Ten-minute threshold for capacity paging alerts",
+   "status": "active",
+   "source": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07",
+   "triggers": [
+    "immediately|instant|no delay|skip + page|alert|paging|on-call"
+   ],
+   "exceptions": [
+    "ten minutes",
+    "10 minutes",
+    "continuous breach",
+    "availability check"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-30": {
+   "id": "DEC-30",
+   "title": "Persist alert timestamps in UTC",
+   "status": "active",
+   "source": "Signal Loom \u2014 Capacity Telemetry Review, 2026-10-07",
+   "triggers": [
+    "local time|server time|PST|EST|timezone + persist|store|save|record"
+   ],
+   "exceptions": [
+    "UTC",
+    "common time basis",
+    "viewer's chosen timezone"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-31": {
+   "id": "DEC-31",
+   "title": "Only published revisions in shared index",
+   "status": "active",
+   "source": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13",
+   "triggers": [
+    "index|search|store|save + draft|preview|pending|review-pending|unreleased"
+   ],
+   "exceptions": [
+    "published",
+    "only published",
+    "isolated preview renderer"
+   ],
+   "ruleKind": "forbid"
+  },
+  "DEC-32": {
+   "id": "DEC-32",
+   "title": "Preserve accents in search normalization",
+   "status": "active",
+   "source": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13",
+   "triggers": [
+    "transliterate|strip|remove|replace + accent|diacritic|mark|glyph"
+   ],
+   "exceptions": [
+    "NFC",
+    "normalization",
+    "case folding",
+    "preserve accents",
+    "original spelling"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-33": {
+   "id": "DEC-33",
+   "title": "Verified handbook removal",
+   "status": "active",
+   "source": "Quill Reach \u2014 Handbook Search Index Contract, 2026-10-13",
+   "triggers": [
+    "success|complete|finish|done|report|mark + queue|accepted|enqueued|submitted|submission"
+   ],
+   "exceptions": [
+    "confirm",
+    "absent",
+    "absence",
+    "search backend confirms",
+    "verified removal"
+   ],
+   "ruleKind": "require"
+  },
+  "DEC-34": {
+   "id": "DEC-34",
+   "title": "Invitation token expiry and single-use",
+   "status": "active",
+   "source": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21",
+   "triggers": [
+    "invitation|invite|enrollment + token|link|code|secret"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-35": {
+   "id": "DEC-35",
+   "title": "Fresh authentication for security key removal",
+   "status": "active",
+   "source": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21",
+   "triggers": [
+    "remove|delete|detach|revoke + security key|yubikey|webauthn|mfa device"
+   ],
+   "exceptions": [],
+   "ruleKind": "require"
+  },
+  "DEC-36": {
+   "id": "DEC-36",
+   "title": "No automatic account linking by email",
+   "status": "active",
+   "source": "Cedar Gate \u2014 Workspace Enrollment and Recovery ADR, 2026-10-21",
+   "triggers": [
+    "auto-join|auto-link|merge|connect|join|link + email|identity|profile|account"
+   ],
+   "exceptions": [],
+   "ruleKind": "forbid"
+  }
+ }
+}
