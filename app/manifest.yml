@@ -339,6 +339,10 @@ modules:
         - get-decision
         - record-decision
         - check-my-work
+  scheduledTrigger:
+    - key: daily-recheck-schedule
+      function: daily-recheck
+      interval: day
   trigger:
     - key: work-item-checker
       function: onIssueEvent
@@ -349,6 +353,8 @@ modules:
     - key: dev-trigger
       function: devTrigger
   function:
+    - key: daily-recheck
+      handler: index.dailyRecheck
     - key: byline-status
       handler: index.bylineStatus
     - key: context-status

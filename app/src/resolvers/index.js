@@ -8,6 +8,7 @@ import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDo
 import api, { route } from '@forge/api';
 import { checkMyWork } from '../graph.js';
 import { previewRule } from '../preview.js';
+import { visibleDecisions, redact, withoutRuleText } from '../visibility.js';
 
 const resolver = new Resolver();
 const define = (name, fn) =>
@@ -24,7 +25,7 @@ define('checkIssue', async (req) => {
   if (!key) return { error: 'No work item in context.' };
   const item = await getWorkItem(key);
   if (!item.ok) return { error: item.error };
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions('user');
   const result = checkText(item.text, decisions, { project: item.project });
   const acknowledged = await listAcks(key, item.text);
   return { item: { key: item.key, summary: item.summary }, result, acknowledged, siteUrl: req.context.siteUrl || null };
@@ -33,7 +34,7 @@ define('checkIssue', async (req) => {
 define('checkText', async (req) => {
   const text = String(req.payload?.text || '');
   if (text.trim().length < 5) return { error: 'Type at least a few words to check.' };
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions('user');
   return { result: checkText(text, decisions, {}) };
 });
 
@@ -75,11 +76,12 @@ define('askOwner', async (req) => {
 
 define('pageDecisions', async (req) => pageDecisions(req.context.extension?.content?.id));
 
-define('listDecisions', async () => ({ decisions: await listDecisions(), stats: await decisionStats() }));
+define('listDecisions', async () => ({ decisions: (await visibleDecisions('user')).map(withoutRuleText), stats: await decisionStats() }));
 
 define('getDecisionDetail', async (req) => {
-  const d = await getDecision(req.payload?.id);
-  if (!d) return { error: 'Not found' };
+  const raw = await getDecision(req.payload?.id);
+  if (!raw) return { error: 'Not found' };
+  const [d] = (await visibleDecisions('user', [raw])).map(withoutRuleText);
   return { decision: d, events: (await listEvents({ decisionId: d.id })).slice(0, 50) };
 });
 

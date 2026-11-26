@@ -1,7 +1,7 @@
 // Teamwork Graph read side: what is on a person's plate across every Jira space, checked against decisions.
 import api, { route } from '@forge/api';
 import { checkText } from './domain/matcher.js';
-import { listDecisions } from './store.js';
+import { visibleDecisions } from './visibility.js';
 import { adfToText, isConsentError, userCanView } from './atlassian.js';
 
 const ASSIGNED = `query guardrails_assignedWork($userId: ID!, $after: String) {
@@ -70,7 +70,7 @@ export async function checkMyWork(accountId, cloudId) {
   }
   if (!issues.length) return { source, items: [], note: 'No Jira work items are assigned to you.' };
   const body = { issues };
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions(String(source).startsWith('jira-search') ? 'none' : 'user');
   const items = (body.issues || []).map((i) => {
     const text = [i.fields?.summary, adfToText(i.fields?.description)].filter(Boolean).join('\n');
     const r = checkText(text, decisions, { project: i.fields?.project?.key });

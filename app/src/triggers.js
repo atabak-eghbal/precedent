@@ -101,6 +101,7 @@ export async function devTrigger(request) {
     }
     else if (action === 'reset-demo') out = await fullReset();
     else if (action === 'restricted') out = { restricted: await (await import('./atlassian.js')).pageIsRestricted(q.page?.[0]) };
+    else if (action === 'set-restricted') out = await (await import('./store.js')).saveDecisionPatch(q.id?.[0], { restricted: q.value?.[0] === '1' }).then((d) => ({ id: d?.id, restricted: d?.restricted }));
     else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).
@@ -206,4 +207,23 @@ export async function bylineStatus(payload) {
     console.error('byline status failed', String(e));
     return { title: 'Precedent' };
   }
+}
+
+// Daily: re-check read restrictions of decisions captured from Confluence (a page restricted later is withdrawn from
+// Teamwork Graph) and republish the decision set, which also repairs any sync that failed during the day.
+export async function dailyRecheck() {
+  const { pageIsRestricted } = await import('./atlassian.js');
+  const { saveDecisionPatch } = await import('./store.js');
+  let changed = 0;
+  for (const d of await listDecisions()) {
+    if (d.source?.kind !== 'confluence' || !d.source?.id || d.demo) continue;
+    const restricted = await pageIsRestricted(d.source.id);
+    if (restricted !== (d.restricted === true)) {
+      await saveDecisionPatch(d.id, { restricted });
+      changed++;
+    }
+  }
+  const graph = await syncAll().catch((e) => ({ ok: false, error: String(e) }));
+  console.log('daily recheck', JSON.stringify({ changed, graph }).slice(0, 300));
+  return { changed, graph };
 }

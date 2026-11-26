@@ -5,6 +5,7 @@ import { listDecisions, getDecision, createDecision, recordEvent, textHash } fro
 import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount, pageIsRestricted } from './atlassian.js';
 import { syncOne } from './connector.js';
 import { checkMyWork } from './graph.js';
+import { visibleDecisions, withoutRuleText, modeFor } from './visibility.js';
 
 export function actorFrom(context, payload) {
   // Identity only from the platform context, never from model-supplied payload fields.
@@ -50,7 +51,7 @@ function compact(result, subject) {
 export async function checkPlan(payload, context) {
   const text = String(payload?.text || '').trim();
   if (text.length < 5) return { error: 'Provide the plan or ticket text to check in "text".' };
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions(modeFor(context));
   const result = checkText(text, decisions, { paths: splitList(payload?.paths), project: payload?.project || undefined });
   await recordEvent({ type: 'check', source: 'plan', verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), textHash: textHash(text), actor: actorFrom(context, payload).accountId });
   return compact(result, 'this plan');
@@ -61,7 +62,7 @@ export async function checkPlan(payload, context) {
 export async function checkDiffAction(payload, context) {
   const diff = String(payload?.diff || '');
   if (diff.trim().length < 5) return { error: 'Provide the output of `git diff` (or `git diff --cached`) in "diff".' };
-  const r = checkDiff(diff, await listDecisions(), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
+  const r = checkDiff(diff, await visibleDecisions(modeFor(context)), { project: payload?.project || undefined, intent: payload?.intent ? String(payload.intent).slice(0, 5000) : undefined });
   await recordEvent({ type: 'check', source: 'diff', verdict: r.verdict, conflicts: [...new Set([...r.conflicts, ...r.intentConflicts].map((c) => c.decision.id))], textHash: textHash(diff), actor: actorFrom(context, payload).accountId });
   const first = r.conflicts[0];
   const intentFirst = r.intentConflicts[0];
@@ -95,15 +96,15 @@ export async function checkWorkItem(payload, context) {
   if (!key) return { error: 'Provide a work item key such as PP-7, or open the work item first.' };
   const item = await getWorkItem(key, 'user-or-app', actorFrom(context, payload).accountId);
   if (!item.ok) return { error: item.error };
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions(modeFor(context));
   const result = checkText(item.text, decisions, { project: item.project });
   await recordEvent({ type: 'check', source: 'work-item', workItem: key, verdict: result.verdict, conflicts: result.conflicts.map((c) => c.decision.id), actor: actorFrom(context, payload).accountId });
   return { workItem: { key: item.key, summary: item.summary, status: item.status }, ...compact(result, key) };
 }
 
-export async function searchDecisionsAction(payload) {
+export async function searchDecisionsAction(payload, context) {
   const query = String(payload?.query || '').trim();
-  const decisions = await listDecisions();
+  const decisions = await visibleDecisions(modeFor(context));
   if (!query) {
     return { decisions: decisions.filter((d) => d.status === 'active').map(summarize), note: 'All active decisions.' };
   }
@@ -111,9 +112,10 @@ export async function searchDecisionsAction(payload) {
   return { query, results: results.map((r) => ({ ...r.decision, score: r.score })), note: results.length ? undefined : 'No recorded decision matches. It may never have been decided; consider recording one.' };
 }
 
-export async function getDecisionAction(payload) {
-  const d = await getDecision(String(payload?.id || '').trim());
-  if (!d) return { error: `No decision with id "${payload?.id}". Use search-decisions to find ids.` };
+export async function getDecisionAction(payload, context) {
+  const raw = await getDecision(String(payload?.id || '').trim());
+  if (!raw) return { error: `No decision with id "${payload?.id}". Use search-decisions to find ids.` };
+  const [d] = (await visibleDecisions(modeFor(context), [raw])).map(withoutRuleText);
   return { ...summarize(d), rationale: d.rationale, subject: d.subject, triggers: d.triggers, exceptions: d.exceptions, scope: d.scope, supersedes: d.supersedes || null };
 }
 
