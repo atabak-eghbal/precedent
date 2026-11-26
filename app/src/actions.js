@@ -2,7 +2,7 @@
 import { checkText, searchDecisions, summarize } from './domain/matcher.js';
 import { checkDiff, diffFingerprint } from './domain/diff.js';
 import { listDecisions, getDecision, createDecision, recordEvent, textHash } from './store.js';
-import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount } from './atlassian.js';
+import { getWorkItem, getPage, isSiteAdmin, resolveOwnerAccount, pageIsRestricted } from './atlassian.js';
 import { syncOne } from './connector.js';
 import { checkMyWork } from './graph.js';
 
@@ -133,8 +133,10 @@ export async function recordDecisionAction(payload, context) {
   // External agents (MCP) only propose: a person approves in the Decision Register before the rule is enforced.
   // In Rovo the user already approved the call in Rovo's own review step.
   const viaMcp = !context?.accountId && !!context?.principal;
+  // A decision captured from a restricted page is enforced but never published to Teamwork Graph.
+  const restricted = page ? await pageIsRestricted(page) : false;
   const res = await createDecision(
-    { ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null, sourceUrl: src?.ok ? src.url : null, sourceTitle: input.sourceTitle || (src?.ok ? src.title : undefined) },
+    { ...input, sourceKind: page ? 'confluence' : 'manual', sourceId: page || null, sourceUrl: src?.ok ? src.url : null, sourceTitle: input.sourceTitle || (src?.ok ? src.title : undefined), restricted },
     actor,
     { proposed: viaMcp },
   );

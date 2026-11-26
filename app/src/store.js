@@ -137,6 +137,7 @@ export async function createDecision(input, actor, options = {}) {
     },
     // 'proposed' (set by our code for external agents, never by model input) waits for approval in the Register.
     status: options.proposed ? 'proposed' : 'active',
+    restricted: input.restricted === true,
     createdAt: now,
     createdBy: actor?.accountId || null,
   };

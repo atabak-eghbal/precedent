@@ -100,6 +100,7 @@ export async function devTrigger(request) {
       out = { status: res.status };
     }
     else if (action === 'reset-demo') out = await fullReset();
+    else if (action === 'restricted') out = { restricted: await (await import('./atlassian.js')).pageIsRestricted(q.page?.[0]) };
     else if (action === 'stats') out = await (await import('./store.js')).decisionStats();
     else if (action === 'rebuild-flags') {
       // Rebuild flagged-work lists from the work items that carry a Precedent label (drops deleted items).

@@ -124,6 +124,33 @@ export async function getPage(pageId) {
   };
 }
 
+// True when the page (or an ancestor) has explicit read restrictions, so its content is not visible to everyone in
+// the space. Unknown counts as restricted: a decision is only published org-wide when we know the page is open.
+export async function pageIsRestricted(pageId) {
+  const readRestricted = async (id) => {
+    const res = await api.asApp().requestConfluence(route`/wiki/rest/api/content/${id}/restriction/byOperation/read?expand=restrictions.user,restrictions.group`);
+    if (!res.ok) return true;
+    const r = await res.json();
+    return (r?.restrictions?.user?.results?.length || 0) + (r?.restrictions?.group?.results?.length || 0) > 0;
+  };
+  try {
+    if (await readRestricted(pageId)) return true;
+    // Read restrictions on a parent page also hide this one.
+    let id = pageId;
+    for (let depth = 0; depth < 5; depth++) {
+      const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${id}`);
+      if (!res.ok) return true;
+      const page = await res.json();
+      if (!page.parentId || page.parentType !== 'page') return false;
+      id = page.parentId;
+      if (await readRestricted(id)) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export async function addComment(issueKey, paragraphs) {
   const body = {
     type: 'doc',

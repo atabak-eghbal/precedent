@@ -77,7 +77,15 @@ const DecisionsTab = ({ decisions, stats = {}, reload }) => {
       { key: 'rule', content: ruleLozenge(d.ruleKind) },
       { key: 'owner', content: d.owner?.displayName || '—' },
       { key: 'decided', content: d.decidedAt ? shortDate(d.decidedAt) : '—' },
-      { key: 'status', content: statusLozenge(d.status) },
+      {
+        key: 'status',
+        content: (
+          <Stack space="space.050">
+            {statusLozenge(d.status)}
+            {d.restricted ? <Lozenge appearance="default">restricted source</Lozenge> : null}
+          </Stack>
+        ),
+      },
       { key: 'caught', content: caught(d) },
       {
         key: 'act',

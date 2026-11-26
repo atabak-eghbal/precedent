@@ -68,10 +68,11 @@ export async function syncDecisions(decisions) {
   const conn = await getConnection();
   if (!conn) return { ok: false, skipped: 'No Teamwork Graph connection yet (an admin connects it once in Connected apps).' };
   const siteUrl = await kvs.get(SITE_KEY);
-  const live = decisions.filter((d) => d.status !== 'revoked');
+  const live = decisions.filter((d) => d.status !== 'revoked' && !d.restricted);
   const flags = await Promise.all(live.map((d) => getFlags(d.id)));
   const objects = live.map((d, i) => toDocument(d, siteUrl, d.status === 'active' ? flags[i] : []));
-  const revoked = decisions.filter((d) => d.status === 'revoked').map((d) => `decision-${d.id}`);
+  // Revoked decisions, and decisions from restricted pages, are removed from the graph.
+  const revoked = decisions.filter((d) => d.status === 'revoked' || d.restricted).map((d) => `decision-${d.id}`);
   const out = { accepted: 0, rejected: [] };
   for (let i = 0; i < objects.length; i += 100) {
     const res = await graph.setObjects({ objects: objects.slice(i, i + 100), connectionId: conn.connectionId });
