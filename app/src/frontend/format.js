@@ -31,11 +31,12 @@ export function ago(iso, now = Date.now()) {
   return `${Math.round(days / 365)} years ago`;
 }
 
-export const decisionMeta = (d) =>
+// withSource: false when the caller renders the source as a link of its own.
+export const decisionMeta = (d, withSource = true) =>
   [
     d.owner ? `Owner: ${typeof d.owner === 'string' ? d.owner : d.owner.displayName || '—'}` : null,
     d.decidedAt ? `decided ${ago(d.decidedAt)} (${shortDate(d.decidedAt)})` : null,
-    d.source?.title ? `source: ${d.source.title}` : null,
+    withSource && d.source?.title ? `source: ${d.source.title}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

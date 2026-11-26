@@ -11,6 +11,7 @@ import ForgeReconciler, {
   Text,
   TextArea,
   Em,
+  Link,
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
@@ -59,7 +60,15 @@ const Conflict = ({ c, ack, onChanged }) => {
           <Evidence key={i} quote={e.quote} />
         ))}
         <Text>
-          <Em>{meta(d)}</Em>
+          <Em>{meta(d, !d.source?.url)}</Em>
+          {d.source?.url ? (
+            <>
+              {' · source: '}
+              <Link href={d.source.url} openNewTab>
+                {d.source.title || 'decision record'}
+              </Link>
+            </>
+          ) : null}
         </Text>
         {ack ? (
           <Text>

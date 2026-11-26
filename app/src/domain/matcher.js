@@ -130,6 +130,14 @@ function exceptionHits(all, exceptions) {
 function nearException(all, content, hit, exHits, window = 8) {
   const from = content[hit.from].i;
   const to = content[hit.to].i;
+  // "...as a fallback", "also cache it in localStorage", "a backup copy": the violation happens in addition to the
+  // compliant way, so no cue can excuse it.
+  const parts = (hit.parts || [[hit.from, hit.to]]).map(([a, b]) => [content[a].i, content[b].i]);
+  for (const [a, b] of parts) {
+    for (let k = Math.max(0, a - 4); k <= Math.min(all.length - 1, b + 4); k++) {
+      if (all[k].sent === all[a].sent && IN_ADDITION.has(all[k].lower)) return null;
+    }
+  }
   const matched = { words: new Set(), positions: new Set() };
   for (const [a, b] of hit.parts || [[hit.from, hit.to]]) {
     for (let k = a; k <= b; k++) {
@@ -162,6 +170,7 @@ function nearException(all, content, hit, exHits, window = 8) {
 }
 
 const MAX_EVIDENCE = 5;
+const IN_ADDITION = new Set(['fallback', 'fallbacks', 'backup', 'backups', 'also', 'additionally', 'mirror', 'mirrored', 'duplicate', 'copy', 'copies']);
 
 export function summarize(d) {
   return {

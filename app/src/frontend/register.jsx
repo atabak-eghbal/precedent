@@ -159,7 +159,15 @@ const TryTab = () => {
                   </Box>
                 ))}
                 <Text>
-                  <Em>{decisionMeta(c.decision)}</Em>
+                  <Em>{decisionMeta(c.decision, !c.decision.source?.url)}</Em>
+                  {c.decision.source?.url ? (
+                    <>
+                      {' · source: '}
+                      <Link href={c.decision.source.url} openNewTab>
+                        {c.decision.source.title || 'decision record'}
+                      </Link>
+                    </>
+                  ) : null}
                 </Text>
               </SectionMessage>
             ))}

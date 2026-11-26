@@ -174,3 +174,10 @@ test('a spelling-variant cue only excuses the word it overlaps', () => {
   assert.deepEqual(verdictOf('Log the customer email when login fails').ids, ['DEC-5']);
   assert.equal(verdictOf('Let customers log in with email and a one-time code').ids.includes('DEC-5'), false);
 });
+
+test('a violation done in addition to the compliant way is still a conflict', () => {
+  assert.deepEqual(verdictOf('Save the cart to localStorage as a fallback to the server-side cart API').ids, ['DEC-3']);
+  assert.deepEqual(verdictOf('Use the server-side cart API and also cache the cart in localStorage').ids, ['DEC-3']);
+  assert.equal(verdictOf('Retry the charge with an idempotency key and also log the attempt').ids.includes('DEC-6'), false);
+  assert.equal(verdictOf('Add a Redis cache in front of the settings queries; Postgres stays the source of truth.').ids.includes('DEC-1'), false);
+});

@@ -39,7 +39,8 @@ const App = () => {
             </Inline>
             <Text>{d.statement}</Text>
             <Text>
-              <Em>{decisionMeta(d)}</Em>
+              <Em>{decisionMeta(d, false)}</Em>
+              {' · recorded from this page'}
             </Text>
             {d.flagged?.length ? (
               <Text>
