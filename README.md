@@ -19,6 +19,16 @@ coding agents are checked against, with the evidence, the owner and the source, 
 > switches to the server-side cart API. The same check flags the PM's ticket in Jira, and Rovo can tell anyone what
 > was decided and why.
 
+
+| In Jira: the conflict, with evidence, owner and source | In Rovo Search: the decision answers the question |
+|---|---|
+| <img src="docs/images/jira-panel.png" alt="Precedent panel on a Jira work item showing a conflict with DEC-3" width="440"> | <img src="docs/images/rovo-search.png" alt="Rovo Search answering 'can we store the cart in the browser' with DEC-3" width="440"> |
+| **The Precedent Rovo agent checks a plan** | **In Confluence: the page shows what it guards** |
+| <img src="docs/images/rovo-agent.png" alt="Precedent Rovo agent flagging a polling plan against DEC-8" width="300"> | <img src="docs/images/confluence-byline.png" alt="Confluence byline popup listing the decision recorded from the page" width="440"> |
+
+<p align="center"><img src="docs/images/decision-register.png" alt="Decision Register with conflict findings per decision" width="880"><br>
+<em>The Decision Register: every decision, its rule, owner and source, and how many conflicts it has caught.</em></p>
+
 ## Why this is different
 
 | | Passive decision logs (Marketplace) | Rovo Decision Director | Rules files (CLAUDE.md, .cursorrules, ADR tools) | **Precedent** |
