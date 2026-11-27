@@ -3,7 +3,7 @@
 import { route } from '@forge/api';
 import { as, getWorkItem } from './atlassian.js';
 import { checkText } from './domain/matcher.js';
-import { listDecisions, listAcks, recordEvent, updateFlags, resetDemo, textHash } from './store.js';
+import { listDecisions, listAcks, recordEvent, updateFlags, resetDemo, textHash, getItemState } from './store.js';
 import { getDemoState, relinkSources, routeDemoOwners } from './demo.js';
 import { syncAll, syncOne, removeDocuments } from './connector.js';
 
@@ -41,7 +41,9 @@ export async function checkAndLabel(issueKey, { force = false } = {}) {
   const prevRes = await api.requestJira(route`/rest/api/3/issue/${item.key}/properties/${PROP}`);
   const prev = prevRes.ok ? (await prevRes.json()).value : null;
   const summary = { verdict: result.verdict, open, acknowledged, checkedAt: new Date().toISOString() };
-  if (force || !prev || prev.verdict !== summary.verdict || String(prev.open) !== String(open)) {
+  // Issue properties outlive an uninstall, so also record when this installation's store has never seen the item.
+  const known = await getItemState(item.key);
+  if (force || !prev || !known || prev.verdict !== summary.verdict || String(prev.open) !== String(open)) {
     await api.requestJira(route`/rest/api/3/issue/${item.key}/properties/${PROP}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

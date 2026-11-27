@@ -210,6 +210,11 @@ const MAX_EVENTS = 500;
 const FINDING_PREFIX = 'finding:'; // finding:DEC-3:item:PAY-1 / finding:DEC-3:text:<hash>
 const ITEM_PREFIX = 'itemstate:'; // itemstate:PAY-1 -> latest { conflicts, textHash }
 
+// The app's own record of a work item's latest check; null when this installation has never checked it.
+export async function getItemState(workItem) {
+  return (await kvs.get(`${ITEM_PREFIX}${workItem}`)) || null;
+}
+
 export async function recordEvent(evt) {
   const at = new Date().toISOString();
   const key = `${EVT_PREFIX}${at}:${Math.random().toString(36).slice(2, 8)}`;

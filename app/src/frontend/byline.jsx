@@ -28,7 +28,7 @@ const App = () => {
     <Stack space="space.150">
       <Text>
         <Strong>{`${r.decisions.length} decision${r.decisions.length > 1 ? 's' : ''} from this page`}</Strong>
-        {` guard new work in Jira, Rovo and coding agents${r.caught ? `; ${r.caught} conflicts caught so far` : ''}.`}
+        {` ${r.decisions.length > 1 ? 'guard' : 'guards'} new work in Jira, Rovo and coding agents${r.caught ? `; ${r.caught} conflict${r.caught > 1 ? 's' : ''} caught so far` : ''}.`}
       </Text>
       {r.decisions.map((d) => (
         <Box key={d.id} xcss={card}>
