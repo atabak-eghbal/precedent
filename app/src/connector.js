@@ -68,7 +68,8 @@ export async function syncDecisions(decisions) {
   const conn = await getConnection();
   if (!conn) return { ok: false, skipped: 'No Teamwork Graph connection yet (an admin connects it once in Connected apps).' };
   const siteUrl = await kvs.get(SITE_KEY);
-  const live = decisions.filter((d) => d.status !== 'revoked' && !d.restricted);
+  // Proposals from external agents wait for a person's approval before they appear in the graph.
+  const live = decisions.filter((d) => d.status !== 'revoked' && d.status !== 'proposed' && !d.restricted);
   const flags = await Promise.all(live.map((d) => getFlags(d.id)));
   const objects = live.map((d, i) => toDocument(d, siteUrl, d.status === 'active' ? flags[i] : []));
   // Revoked decisions, and decisions from restricted pages, are removed from the graph.

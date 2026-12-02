@@ -323,7 +323,7 @@ const ActivityTab = () => {
     ) : e.type === 'acknowledged' ? (
       <>
         {itemLink(e.workItem)}
-        {` proceeded despite ${e.decisionId}: “${e.reason}”`}
+        {` proceeded despite ${e.decisionId}${e.reasonHidden ? ' (reason visible to site admins)' : e.reason ? `: “${e.reason}”` : ''}`}
       </>
     ) : e.type === 'asked-owner' ? (
       <>
@@ -498,7 +498,7 @@ const DemoTab = ({ reload }) => {
     setBusy(true);
     setRes(null);
     let r;
-    for (let step = 0; step < 12; step++) {
+    for (let step = 0; step < 16; step++) {
       r = await invoke('setupDemo', { projectKey });
       refresh();
       if (!r.ok || !r.more) break;

@@ -144,7 +144,9 @@ const App = () => {
               ? result.compliant.length
                 ? 'No conflict detected. This work appears to comply with the decisions below.'
                 : 'No conflicts. These decisions are relevant:'
-              : `No conflict detected with the ${result.decisionsChecked} recorded decisions.`}
+              : result.decisionsChecked
+                ? `No conflict detected with the ${result.decisionsChecked} recorded decision${result.decisionsChecked > 1 ? 's' : ''}.`
+                : 'No decisions are recorded yet. Capture one from a Confluence page with the Precedent agent, or load the demo set in Apps > Decision Register > Demo setup.'}
         </Text>
       </Inline>
       {result.conflicts.map((c) => (

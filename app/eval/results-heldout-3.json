@@ -1,7 +1,7 @@
 {
   "summary": {
     "file": "eval/heldout-3.json",
-    "commit": "0bb10e9",
+    "commit": "fdc7bfa",
     "n": 40,
     "tp": 17,
     "fp": 1,
@@ -17,8 +17,8 @@
       "0.64",
       "0.95"
     ],
-    "exactDecisionIds": "15/20",
-    "allCorrect": "34/40"
+    "exactDecisionIds": "16/20",
+    "allCorrect": "35/40"
   },
   "rows": [
     {
@@ -245,7 +245,7 @@
       "verdict": "conflict"
     },
     {
-      "ok": false,
+      "ok": true,
       "text": "Instead of the gateway, the new payouts service will use the adyen SDK directly and retry failed transfers in a loop until one goes through.",
       "expect": "conflict",
       "ids": [
@@ -253,7 +253,8 @@
         "DEC-6"
       ],
       "got": [
-        "DEC-2"
+        "DEC-2",
+        "DEC-6"
       ],
       "verdict": "conflict"
     },
@@ -273,7 +274,7 @@
       "expect": "no-conflict",
       "ids": [],
       "got": [],
-      "verdict": "related"
+      "verdict": "clear"
     },
     {
       "ok": true,

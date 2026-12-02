@@ -77,3 +77,9 @@ and violations described indirectly ("convert accented letters to unaccented equ
   reliable: 27 of 27 real decisions captured across 9 pages, no open question captured as a decision.
 - Practical reading: Rovo-drafted rules are a starting point; the rule preview, the three-example self-test, human
   approval and "Not a conflict" exist because wording-based matching of paraphrased work has a ceiling.
+
+## Run 8 (Dec 1, 2026): regression check on the current matcher
+
+No matcher changes since run 7 were driven by held-out failures. Results at fdc7bfa: heldout 30/30, heldout-2 37/37,
+heldout-3 precision 0.944 / recall 0.85 (35/40, 16/20 exact decision ids), negatives-dev 13/13. The results-*.json
+files now hold this run. Unit tests: 60.

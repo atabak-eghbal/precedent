@@ -131,6 +131,10 @@ export async function getDemoState() {
   return (await kvs.get(DEMO_KEY)) || null;
 }
 
+export async function patchDemoState(patch) {
+  await kvs.set(DEMO_KEY, { ...((await getDemoState()) || {}), ...patch });
+}
+
 /**
  * @param {{mode: 'user'|'app', projectKey?: string, accountId?: string, skipConfluence?: boolean, skipJira?: boolean}} opts
  */
@@ -149,6 +153,7 @@ export async function setupDemo(opts = {}) {
   // The demo decisions are loaded here, on request, and only into an empty register.
   const seeded = await loadDemoDecisions();
   if (seeded.loaded) log.push('Loaded the nine demo decisions');
+  else if (!state.updatedAt) log.push(`Demo decisions not loaded: ${seeded.reason} Remove your decisions or use a separate site to see the full demo.`);
 
   if (!opts.skipConfluence) {
     try {
@@ -178,7 +183,8 @@ export async function setupDemo(opts = {}) {
         state.pages[CAPTURE_PAGE.title] = { id: cap.id, url: pageUrl(cap), capture: true };
       }
     } catch (e) {
-      problems.push(String(e.message || e));
+      // Confluence is optional: on a Jira-only site the demo still runs, without the source pages.
+      log.push(`Skipped the Confluence source pages: ${String(e.message || e)}`);
     }
   }
 

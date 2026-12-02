@@ -60,7 +60,7 @@ Claude Code and Cursor through MCP.
 | **Every create and edit** | A product trigger checks the work item in the background and labels conflicts `decision-conflict` (searchable with JQL, visible on boards). |
 | **Decision Register** (Jira apps menu) | All decisions with status, supersede chains and, per rule, conflicts caught and the false-alarm rate; *My work* (your assigned items across spaces, via Teamwork Graph); *Try a check* on any text; *Record a decision*; *Activity*; one-click *Demo setup*. |
 | **Rovo agent** | "Does this work item go against anything we decided?", "What have we decided about X?", and "Capture the decisions on this page": it reads a Confluence page, proposes structured decisions, tests each proposed rule on a violating and a compliant example and on the last 90 days of work, and records the ones you confirm. |
-| **MCP for coding agents** | `check-plan` before coding and `check-diff` before committing: it reads only the added lines of a diff, applies path-scoped decisions per file, and answers with `file:line` evidence. Also `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`, `check-my-team`. The open-source [skill](skills/precedent/SKILL.md) ships a Claude Code hook that blocks `git commit` until the staged diff has been checked. |
+| **MCP for coding agents** | `check-plan` before coding and `check-diff` before committing: it reads the changed lines of a diff (added code, plus removed safeguards and removed route endpoints), applies path-scoped decisions per file, and answers with `file:line` evidence. Also `check-work-item`, `search-decisions`, `get-decision`, `record-decision`, `check-my-work`, `check-my-team`. The open-source [skill](skills/precedent/SKILL.md) ships a Claude Code hook that blocks `git commit` until the staged diff has been checked. |
 | **Teamwork Graph** | Each decision (except those captured from read-restricted pages) is published to the graph as a Document linked to the Jira work items it currently flags, so Rovo Search and Chat answer "can we store the cart in the browser?" or "what conflicts with DEC-3?" across the organization. *My work* reads the user's assigned Jira work from the graph; *My team* follows the graph from the user to their teams, the members and everything assigned to them, checks each open item, and flags conflicts that already have a linked pull request ("review it against the decision"), stating its coverage limits. |
 
 ## How it works
@@ -138,28 +138,29 @@ Headline (run 5, blind, 40 cases written by a separate case writer that saw only
 
 After a first external review we fixed verified bugs (false alarms on innocent look-alikes such as "log in
 with email", slow negation on long text, negation leaking across sentences). Re-running the untouched blind set as a
-regression check gave 34/40 (precision 0.94, recall 0.85); it was not used for tuning, but it is no longer the first
-look at it, so the table keeps the original blind number.
+regression check on the current matcher gives 35/40 (precision 0.94, recall 0.85; raw rows in
+`app/eval/results-heldout-3.json`); it was not used for tuning, but it is no longer the first look at it, so the table
+keeps the original blind number.
 
 **End to end on pages nobody tuned for.** A second kind of test measures the whole chain: an independent author
 writes meeting notes and ADRs for teams we have never seen plus 36 paraphrased tickets per set (frozen before each run);
 the Rovo agent captures the decisions in the real Confluence UI; tickets are checked against only those rules.
 
-| Capture run (unseen pages) | Decisions captured | Conflict precision | Conflict recall |
+| Capture run (unseen pages) | Decisions captured | Precision / recall (conflicts and prefer-rule deviations) | Conflicts only |
 |---|---|---|---|
-| 1, first rule-writing guidance | 9 of 9 | 0.80 | 0.29 |
-| 2, two-group triggers, specific cues, three-example self-test | 9 of 9 | 0.56 | 0.71 |
-| 3, new set (observability, search, identity) | 9 of 9 | 0.56 | 0.64 |
+| 1, first rule-writing guidance | 9 of 9 | 0.80 / 0.29 | - |
+| 2, two-group triggers, specific cues, three-example self-test | 9 of 9 | 0.56 / 0.71 | 0.53 / 0.64 |
+| 3, new set (observability, search, identity) | 9 of 9 | 0.56 / 0.64 | 0.50 / 0.43 |
 
-Rovo's extraction is reliable (27 of 27 real decisions, no open question taken for a decision). Rules written by a
-model and matched on wording reach roughly 0.55 / 0.65 on paraphrased tickets, against 0.94 / 0.80 for curated rules.
+Rovo's extraction is reliable (27 of 27 real decisions across the three runs, no open question taken for a decision; per-run notes in app/eval/NOTES.md). Rules written by a
+model and matched on wording reach roughly 0.55 / 0.65 on paraphrased tickets (counting prefer-rule deviations), against 0.94 / 0.80 for curated rules.
 That gap is why every captured rule is previewed on recent work, self-tested, approved by a person, and can be
 dismissed per work item ("Not a conflict" counts against the rule).
 
 How we got there, honestly: a first developer-written set (precision 0.91, recall 0.62) exposed three general bugs. A
 second, blind set showed that single trigger phrases cap recall at 0.47, because many decisions are combinations
 ("personal data" near "logging"). That led to paired-term rules (`log|analytics + email|address`), measured on a third
-blind set that has not been used for tuning. All five runs, with commits and the remaining misses, are in
+blind set that has not been used for tuning. Every run, with commits and the remaining misses, is in
 [app/eval/NOTES.md](app/eval/NOTES.md).
 Unit tests: `cd app && npm test`. Evaluation: `node eval/run.js eval/heldout.json`.
 

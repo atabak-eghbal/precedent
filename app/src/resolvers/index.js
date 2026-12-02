@@ -2,7 +2,7 @@ import Resolver from '@forge/resolver';
 import { checkText } from '../domain/matcher.js';
 import { listDecisions, getDecision, createDecision, setStatus, recordEvent, listEvents, resetDemo, recordAck, listAcks, decisionStats, getFlags, pageDecisions, removeDemoDecisions } from '../store.js';
 import { getWorkItem, addComment, isSiteAdmin } from '../atlassian.js';
-import { getDemoState, setupDemo } from '../demo.js';
+import { getDemoState, setupDemo, patchDemoState } from '../demo.js';
 import { checkAndLabel, fullReset } from '../triggers.js';
 import { syncOne, syncAll, getConnection, rememberSiteUrl, indexStatus, removeDocuments } from '../connector.js';
 import api, { route } from '@forge/api';
@@ -170,7 +170,12 @@ define('graphStatus', async () => {
 
 define('graphSync', async () => (await adminOnly()) || syncAll());
 
-define('activity', async () => ({ events: (await listEvents()).slice(0, 100) }));
+// Acknowledgement reasons are written about specific work items; only site admins see them in the log.
+define('activity', async () => {
+  const events = (await listEvents()).slice(0, 100);
+  if (await isSiteAdmin()) return { events };
+  return { events: events.map(({ reason, ...e }) => (reason ? { ...e, reasonHidden: true } : e)) };
+});
 
 define('resetDemo', async () => {
   const denied = await adminOnly();
@@ -190,16 +195,30 @@ define('removeDemoDecisions', async () => {
 define('demoState', async () => ({ state: await getDemoState() }));
 
 // Demo setup runs in time-boxed steps; the Register calls 'setupDemo' again while `more` is true.
+// After the pages and work items exist, three finishing steps run one per call, each well inside the 25 s limit.
 define('setupDemo', async (req) => {
   const denied = await adminOnly();
   if (denied) return denied;
+  const st = await getDemoState();
+  if (st?.status === 'done' && FINISH_STEPS.includes(st.finish)) return finishDemo(st, req.context.accountId);
   const r = await setupDemo({ mode: 'app', projectKey: req.payload?.projectKey, accountId: req.context.accountId, budgetMs: 15000 });
   if (!r.more && r.ok) {
+    await patchDemoState({ finish: FINISH_STEPS[0] });
+    return { ok: true, more: true, problems: [], progress: r.log };
+  }
+  return { ok: r.ok, more: r.more, problems: r.problems, progress: r.log };
+});
+
+const FINISH_STEPS = ['team', 'check', 'graph'];
+
+async function finishDemo(st, accountId) {
+  const log = [];
+  if (st.finish === 'team') {
     // Spread three demo conflicts across teammates found in Teamwork Graph, so "My team" shows the team picture.
     try {
       // People only: skip bot and integration accounts the team may contain.
       const mates = [];
-      for (const id of await teammateIds(req.context.accountId, 8)) {
+      for (const id of await teammateIds(accountId, 8)) {
         const u = await api.asApp().requestJira(route`/rest/api/3/user?accountId=${id}`);
         const user = u.ok ? await u.json() : null;
         if (user?.accountType === 'atlassian' && user.active !== false && !/bot|automation|integration|service/i.test(user.displayName || '')) mates.push(id);
@@ -207,28 +226,34 @@ define('setupDemo', async (req) => {
       }
       const refs = ['retry', 'logging', 'wizard'];
       for (let i = 0; i < refs.length && mates.length; i++) {
-        const w = r.state.workItems?.[refs[i]];
+        const w = st.workItems?.[refs[i]];
         if (!w) continue;
         const res = await api.asApp().requestJira(route`/rest/api/3/issue/${w.key}/assignee`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ accountId: mates[i % mates.length] }),
         });
-        r.log = [...(r.log || []), res.ok ? `Assigned ${w.key} to a teammate` : `Could not assign ${w.key} to a teammate (HTTP ${res.status})`];
+        log.push(res.ok ? `Assigned ${w.key} to a teammate` : `Could not assign ${w.key} to a teammate (HTTP ${res.status})`);
       }
     } catch (e) {
       console.error('teammate assignment failed', String(e));
     }
-    for (const w of Object.values(r.state.workItems || {})) {
+  } else if (st.finish === 'check') {
+    for (const w of Object.values(st.workItems || {})) {
       try {
         await checkAndLabel(w.key);
       } catch (e) {
-        r.problems.push(`Check of ${w.key} failed: ${e.message || e}`);
+        log.push(`Check of ${w.key} failed: ${e.message || e}`);
       }
     }
-    r.graph = await syncAll();
+    log.push('Checked the demo work items');
+  } else {
+    const g = await syncAll();
+    log.push(g.ok ? `Published ${g.accepted} decisions to Teamwork Graph` : `Teamwork Graph: ${g.skipped || g.error || 'some decisions were rejected'}`);
   }
-  return { ok: r.ok, more: r.more, problems: r.problems, progress: r.log };
-});
+  const next = FINISH_STEPS[FINISH_STEPS.indexOf(st.finish) + 1] || 'done';
+  await patchDemoState({ finish: next, progress: [...(st.progress || []), ...log].slice(-30) });
+  return { ok: true, more: next !== 'done', problems: [], progress: log };
+}
 
 export const handler = resolver.getDefinitions();
