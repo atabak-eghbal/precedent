@@ -240,27 +240,50 @@ export async function pruneEvents() {
 
 // Acknowledgements are stored per work item, so checks never scan the whole activity log.
 const ACK_PREFIX = 'ack:';
-const FLAG_PREFIX = 'flags:';
+const FLAG_PREFIX = 'flags:'; // legacy: one array per decision (read-modify-write, could lose concurrent updates)
+const ITEMFLAG_PREFIX = 'flag:'; // flag:DEC-3:PAY-1 -> { decisionId, workItem, at }: one key per flagged item
 const MAX_FLAGS = 100;
 
-// Which work items each decision currently flags (open conflicts). Published to Teamwork Graph as associations.
+// Moves a decision's legacy flag array to per-item keys (idempotent, so concurrent calls are safe).
+async function migrateFlags(decisionId) {
+  const legacy = await kvs.get(FLAG_PREFIX + decisionId);
+  if (!Array.isArray(legacy)) return;
+  const base = Date.now();
+  for (let i = 0; i < legacy.length; i++) {
+    const key = `${ITEMFLAG_PREFIX}${decisionId}:${legacy[i]}`;
+    if (!(await kvs.get(key))) await kvs.set(key, { decisionId, workItem: legacy[i], at: new Date(base - i * 1000).toISOString() });
+  }
+  await kvs.delete(FLAG_PREFIX + decisionId);
+}
+
+// Which work items each decision currently flags (open conflicts), newest first. Published to Teamwork Graph as associations.
 export async function getFlags(decisionId) {
-  return (await kvs.get(FLAG_PREFIX + decisionId)) || [];
+  await migrateFlags(decisionId);
+  const rows = await listByPrefix(`${ITEMFLAG_PREFIX}${decisionId}:`);
+  return rows.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, MAX_FLAGS).map((r) => r.workItem);
 }
 
 // Records that `workItem` now conflicts with exactly `openIds`; returns the decision ids whose list changed.
+// Each (decision, work item) pair is its own key, so checks of different work items never overwrite each other.
 export async function updateFlags(workItem, openIds, allIds) {
   const changed = [];
   const open = new Set(openIds);
   for (const id of allIds) {
-    const cur = await getFlags(id);
-    const has = cur.includes(workItem);
+    await migrateFlags(id);
+    const key = `${ITEMFLAG_PREFIX}${id}:${workItem}`;
+    const has = Boolean(await kvs.get(key));
     if (open.has(id) === has) continue;
-    const next = open.has(id) ? [workItem, ...cur].slice(0, MAX_FLAGS) : cur.filter((k) => k !== workItem);
-    await kvs.set(FLAG_PREFIX + id, next);
+    if (open.has(id)) await kvs.set(key, { decisionId: id, workItem, at: new Date().toISOString() });
+    else await kvs.delete(key);
     changed.push(id);
   }
   return changed;
+}
+
+// Removes every flag of one decision (legacy array and per-item keys).
+async function deleteFlags(decisionId) {
+  await kvs.delete(FLAG_PREFIX + decisionId);
+  for (const k of await keysByPrefix(`${ITEMFLAG_PREFIX}${decisionId}:`)) await kvs.delete(k);
 }
 
 // kind 'proceed': the conflict is real but the team proceeds (logged reason). kind 'false-positive': the rule fired
@@ -306,10 +329,10 @@ export async function decisionStats() {
     asked.add(`${e.workItem}|${e.decisionId}`);
     s(e.decisionId).askedOwner++;
   }
-  for (const k of await keysByPrefix(FLAG_PREFIX)) {
-    const n = ((await kvs.get(k)) || []).length;
-    if (n) s(k.slice(FLAG_PREFIX.length)).open = n;
-  }
+  const open = {};
+  for (const k of await keysByPrefix(FLAG_PREFIX)) open[k.slice(FLAG_PREFIX.length)] = ((await kvs.get(k)) || []).length;
+  for (const f of await listByPrefix(ITEMFLAG_PREFIX)) open[f.decisionId] = (open[f.decisionId] || 0) + 1;
+  for (const [id, n] of Object.entries(open)) if (n) s(id).open = n;
   return stats;
 }
 
@@ -329,8 +352,8 @@ export async function listEvents({ decisionId, workItem } = {}) {
 }
 
 export async function resetDemo() {
-  const keys = [DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].length
-    ? (await Promise.all([DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].map((p) => keysByPrefix(p)))).flat()
+  const keys = [DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, ITEMFLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].length
+    ? (await Promise.all([DEC_PREFIX, EVT_PREFIX, ACK_PREFIX, FLAG_PREFIX, ITEMFLAG_PREFIX, FINDING_PREFIX, ITEM_PREFIX].map((p) => keysByPrefix(p)))).flat()
     : [];
   for (const k of keys) await kvs.delete(k);
   await kvs.delete(SEEDED_KEY);
@@ -368,7 +391,7 @@ export async function pageDecisions(pageId) {
 
 // Clears every decision's flagged-work list (they are rebuilt as work items are checked).
 export async function clearFlags() {
-  for (const k of await keysByPrefix(FLAG_PREFIX)) await kvs.delete(k);
+  for (const p of [FLAG_PREFIX, ITEMFLAG_PREFIX]) for (const k of await keysByPrefix(p)) await kvs.delete(k);
 }
 
 // Deletes the seeded demo decisions (real decisions stay); they are not re-seeded unless the demo set is reset.
@@ -376,7 +399,7 @@ export async function removeDemoDecisions() {
   const demo = (await listDecisions()).filter((d) => d.demo);
   for (const d of demo) {
     await kvs.delete(DEC_PREFIX + d.id);
-    await kvs.delete(FLAG_PREFIX + d.id);
+    await deleteFlags(d.id);
   }
   await recordEvent({ type: 'demo-removed', count: demo.length });
   return { ok: true, removed: demo.map((d) => d.id) };

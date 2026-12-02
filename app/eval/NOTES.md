@@ -82,4 +82,4 @@ and violations described indirectly ("convert accented letters to unaccented equ
 
 No matcher changes since run 7 were driven by held-out failures. Results at fdc7bfa: heldout 30/30, heldout-2 37/37,
 heldout-3 precision 0.944 / recall 0.85 (35/40, 16/20 exact decision ids), negatives-dev 13/13. The results-*.json
-files now hold this run. Unit tests: 60.
+files now hold this run. Unit tests: 65 (60 at the time of the run, plus 5 flag-storage tests).
