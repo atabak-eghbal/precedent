@@ -286,8 +286,8 @@ const RecordTab = ({ decisions, reload }) => {
         ) : null}
         {res ? (
           res.ok ? (
-            <SectionMessage appearance="success" title={`Recorded ${res.decision.id}`}>
-              <Text>New work matching its triggers is now flagged.</Text>
+            <SectionMessage appearance="success" title={`${res.decision.status === 'proposed' ? 'Proposed' : 'Recorded'} ${res.decision.id}`}>
+              <Text>{res.decision.status === 'proposed' ? 'A site admin approves it in the Register before new work is checked against it.' : 'New work matching its triggers is now flagged.'}</Text>
             </SectionMessage>
           ) : (
             <SectionMessage appearance="warning" title="Not recorded">

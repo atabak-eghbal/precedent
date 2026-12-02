@@ -69,7 +69,8 @@ Claude Code and Cursor through MCP.
    (phrases, alternatives `a|b`, or combinations `a|b + c|d` that would appear in work that breaks it), *compliance cues*, scope (spaces, file paths), owner, source,
    status, and supersede links.
 2. **Rovo captures decisions** from Confluence pages and proposes triggers; a person approves them. Decisions can also
-   be recorded in the Register or by an agent through MCP.
+   be recorded in the Register or by an agent through MCP; those from non-admins and from MCP agents wait for a site
+   admin to approve them.
 3. **Code decides, the model explains.** A deterministic matcher checks text against every active decision: phrase
    matching with camelCase splitting and light stemming, negation handling ("*remove* localStorage" complies),
    compliance cues ("server-side" near "session storage" complies), path and space scope, and superseded decisions

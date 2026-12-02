@@ -93,8 +93,10 @@ define('getDecisionDetail', async (req) => {
 });
 
 define('createDecision', async (req) => {
-  if (req.payload?.supersedes && !(await isSiteAdmin())) return { ok: false, errors: ['Only a site admin can supersede a decision.'] };
-  const r = await createDecision(req.payload || {}, actor(req));
+  const admin = await isSiteAdmin();
+  if (req.payload?.supersedes && !admin) return { ok: false, errors: ['Only a site admin can supersede a decision.'] };
+  // Anyone can record a decision; a site admin approves it before work is checked against it.
+  const r = await createDecision(req.payload || {}, actor(req), { proposed: !admin });
   if (r.ok) {
     await syncOne(r.decision.id, r.decision.supersedes);
     // A supersede changes what existing work is judged against: re-check the old decision's flagged items and recent work.
