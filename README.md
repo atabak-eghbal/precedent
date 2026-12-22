@@ -9,7 +9,9 @@
 Precedent turns the decisions your team already made in Confluence into guardrails that Jira work and AI
 coding agents are checked against, with the evidence, the owner and the source, before anyone builds the wrong thing.
 
-[Quick start](#quick-start-about-5-minutes) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [For coding agents](skills/precedent/SKILL.md)
+[![Watch the demo](https://img.youtube.com/vi/IET9fFtrmE4/maxresdefault.jpg)](https://youtu.be/IET9fFtrmE4)
+
+[Demo video (2 min)](https://youtu.be/IET9fFtrmE4) · [Quick start](#quick-start-about-5-minutes) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [For coding agents](skills/precedent/SKILL.md)
 
 </div>
 
